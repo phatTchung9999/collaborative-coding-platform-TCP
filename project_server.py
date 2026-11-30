@@ -8,11 +8,14 @@ Why multithreading?
 - One slow client does not block all other clients.
 """
 
+import argparse
 import json
 import socket
 import threading
+import time
 from http import HTTPStatus
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 HOST = "0.0.0.0"       # Listen on all available network interfaces
 PORT = 9999     # All clients must use the same port
@@ -23,11 +26,13 @@ MAX_BODY_BYTES = 1024 * 1024
 REQUEST_TIMEOUT_SECONDS = 5
 EDITOR_PATH = Path(__file__).with_name("editor.html")
 document_lock = threading.Lock()
-document = {"code": "", "revision": 0}
+documents = {}
+members = {}
+members_lock = threading.Lock()
 
 
 def read_request(connection):
-    """Read one HTTP request and return (method, target, headers, body)."""
+    """Read one HTTP request and return (method, target, body)."""
     with connection.makefile("rb") as stream:
         line = stream.readline(MAX_HEADER_BYTES + 1)
         if not line:
@@ -35,12 +40,12 @@ def read_request(connection):
         remaining = MAX_HEADER_BYTES - len(line)
         if remaining < 0 or not line.endswith(b"\r\n"):
             raise ValueError("Invalid request line")
-        method, target, version = line[:-2].decode("ascii").split(" ")
+        method, target, version = line.decode("ascii").split()
         if not method or not target or version not in ("HTTP/1.0", "HTTP/1.1"):
             raise ValueError("Invalid request line")
 
         headers = {}
-        while True:
+        for _ in range(100):
             line = stream.readline(remaining + 1)
             remaining -= len(line)
             if remaining < 0 or not line.endswith(b"\r\n"):
@@ -54,6 +59,8 @@ def read_request(connection):
             if name in ("content-length", "host") and name in headers:
                 raise ValueError("Duplicate header")
             headers[name] = value.strip()
+        else:
+            raise ValueError("Too many headers")
 
         if version == "HTTP/1.1" and not headers.get("host"):
             raise ValueError("Missing Host header")
@@ -65,13 +72,16 @@ def read_request(connection):
             raise ValueError("Invalid Content-Length")
         # Compare lengths before converting an arbitrarily large decimal string.
         length = length.lstrip("0") or "0"
-        if len(length) > len(str(MAX_BODY_BYTES)) or int(length) > MAX_BODY_BYTES:
+        if len(length) > len(str(MAX_BODY_BYTES)):
             raise OverflowError("Request body is too large")
-        body = stream.read(int(length))
-        if len(body) != int(length):
+        length = int(length)
+        if length > MAX_BODY_BYTES:
+            raise OverflowError("Request body is too large")
+        body = stream.read(length)
+        if len(body) != length:
             raise ValueError("Incomplete request body")
 
-    return method, target, headers, body
+    return method, target, body
 
 
 def respond(connection, status, body, content_type="text/plain; charset=utf-8"):
@@ -82,6 +92,7 @@ def respond(connection, status, body, content_type="text/plain; charset=utf-8"):
         f"HTTP/1.1 {status.value} {status.phrase}\r\n"
         f"Content-Type: {content_type}\r\n"
         f"Content-Length: {len(body)}\r\n"
+        "Cache-Control: no-store\r\n"
         "Connection: close\r\n"
         "\r\n"
     )
@@ -108,22 +119,55 @@ def handle_client(connection, address):
             if request is None:
                 return
 
-            method, target, _, body = request
-            if method == "GET" and target == "/":
+            method, target, body = request
+            url = urlsplit(target)
+            target = url.path
+            room = parse_qs(url.query).get("room", ["default"])[0].strip() or "default"
+            if method == "GET" and target in ("/", "/platform"):
                 respond(connection, HTTPStatus.OK, EDITOR_PATH.read_bytes(), "text/html; charset=utf-8")
             elif method == "GET" and target == "/code":
                 with document_lock:
-                    snapshot = json.dumps(document)
+                    snapshot = json.dumps(documents.get(room, {"code": "", "revision": 0}))
                 respond(connection, HTTPStatus.OK, snapshot, "application/json")
+            elif method == "POST" and target == "/members":
+                update_members(connection, body, room)
             elif method == "POST" and target == "/code":
-                save_document(connection, body)
+                save_document(connection, body, room)
             else:
                 respond(connection, HTTPStatus.NOT_FOUND, "Not found")
         except OSError as error:
             print(f"Connection with {address}: {error}")
 
 
-def save_document(connection, body):
+def update_members(connection, body, room="default"):
+    """Refresh a browser's presence and return members seen recently."""
+    try:
+        member = json.loads(body)
+        if not isinstance(member, dict):
+            raise ValueError("Expected member information")
+        member_id, name = member.get("id"), member.get("name")
+        if not isinstance(member_id, str) or not 1 <= len(member_id) <= 100:
+            raise ValueError("Invalid member ID")
+        if not isinstance(name, str) or len(name) > 40:
+            raise ValueError("Invalid member name")
+    except ValueError:
+        respond(connection, HTTPStatus.BAD_REQUEST, "Invalid member information")
+        return
+
+    now = time.monotonic()
+    with members_lock:
+        members[(room, member_id)] = {"name": name.strip(), "seen": now}
+        expired = [key for key, value in members.items() if now - value["seen"] > 10]
+        for key in expired:
+            del members[key]
+        snapshot = [
+            {"id": key[1], "name": value["name"]}
+            for key, value in members.items() if key[0] == room and value["name"]
+        ]
+    respond(connection, HTTPStatus.OK, json.dumps(snapshot), "application/json")
+
+
+def save_document(connection, body, room="default"):
     try:
         update = json.loads(body)
         if not isinstance(update, dict) or not isinstance(update.get("code"), str):
@@ -133,12 +177,13 @@ def save_document(connection, body):
         return
 
     with document_lock:
+        document = documents.setdefault(room, {"code": "", "revision": 0})
         document["code"] = update["code"]
         document["revision"] += 1
     respond(connection, HTTPStatus.OK, "Saved")
 
 
-def start_server():
+def start_server(port=PORT):
     """Create the TCP server and accept many clients."""
 
     # AF_INET = IPv4
@@ -155,8 +200,7 @@ def start_server():
         1
     )
 
-    # Attach the socket to the local machine and port 9999.
-    server_socket.bind((HOST, PORT))
+    server_socket.bind((HOST, port))
 
     # Start listening for connection requests.
     server_socket.listen()
@@ -164,7 +208,8 @@ def start_server():
     print("==========================================")
     print("MULTITHREADED TCP SERVER")
     print("==========================================")
-    print(f"Listening on port {PORT}")
+    print(f"Local editor: http://localhost:{port}/")
+    print(f"Other devices: http://<this computer's IPv4 address>:{port}/")
     print("Waiting for clients...")
     print("Each client gets its own thread.")
     print("==========================================")
@@ -211,4 +256,9 @@ def start_server():
 
 
 if __name__ == "__main__":
-    start_server()
+    parser = argparse.ArgumentParser(description="Run the shared editor server.")
+    parser.add_argument("--port", type=int, default=PORT, help="TCP port (default: %(default)s)")
+    args = parser.parse_args()
+    if not 1 <= args.port <= 65535:
+        parser.error("--port must be between 1 and 65535")
+    start_server(args.port)

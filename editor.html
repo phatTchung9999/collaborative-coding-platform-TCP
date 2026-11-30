@@ -1,53 +1,750 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shared editor</title>
+  <title>CodeSync</title>
   <style>
-    body { margin: 16px; }
-    textarea {
-      box-sizing: border-box;
+    :root {
+      color-scheme: dark;
+      --bg: #141414;
+      --surface: #1c1c1c;
+      --raised: #262626;
+      --border: #363636;
+      --text: #ededed;
+      --muted: #a1a1aa;
+      --green: #7dd3a7;
+      --amber: #e9bd70;
+      --red: #ed8787
+    }
+
+    [hidden] {
+      display: none !important
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif
+    }
+
+    button,
+    input {
+      font: inherit
+    }
+
+    button {
+      color: inherit;
+      background: var(--raised);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 12px;
+      cursor: pointer
+    }
+
+    button:hover:not(:disabled) {
+      background: #303030
+    }
+
+    button:disabled {
+      opacity: .45;
+      cursor: not-allowed
+    }
+
+    .subtle {
+      background: transparent
+    }
+
+    .app {
+      min-height: 100dvh
+    }
+
+    .topbar {
+      height: 56px;
+      padding: 0 22px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between
+    }
+
+    .brand {
+      font-weight: 650;
+      letter-spacing: .01em;
+      display: flex;
+      align-items: center;
+      gap: 10px
+    }
+
+    .brand-mark {
+      width: 22px;
+      height: 22px;
+      border: 1px solid #777;
+      border-radius: 5px;
+      display: grid;
+      place-items: center;
+      font: 12px monospace
+    }
+
+    .top-actions,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 10px
+    }
+
+    .dashboard {
+      max-width: 1020px;
+      margin: 70px auto;
+      padding: 56px 70px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface)
+    }
+
+    .eyebrow {
+      font: 12px monospace;
+      color: var(--muted);
+      letter-spacing: .08em;
+      text-transform: uppercase
+    }
+
+    .dashboard h1 {
+      font-size: 29px;
+      letter-spacing: -.04em;
+      margin: 8px 0
+    }
+
+    .intro {
+      color: var(--muted);
+      margin: 0
+    }
+
+    .cards {
+      margin-top: 32px;
+      display: flex;
+      gap: 12px
+    }
+
+    .card {
+      display: contents
+    }
+
+    .card-icon,
+    .card h2,
+    .card p {
+      display: none
+    }
+
+    .card button {
+      font-size: 15px
+    }
+
+    .card:first-child button {
+      background: var(--text);
+      color: var(--bg)
+    }
+
+    .note {
+      margin-top: 48px;
+      padding: 14px 16px;
+      background: #191919;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      font-size: 12px
+    }
+
+    .workspace {
+      height: calc(100dvh - 56px);
+      display: grid;
+      grid-template-rows: 48px minmax(0, 1fr) 32px
+    }
+
+    .roombar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--border)
+    }
+
+    .roommeta {
+      display: flex;
+      align-items: center;
+      gap: 12px
+    }
+
+    .roomname {
+      font-weight: 600
+    }
+
+    .roomcode {
+      font: 12px monospace;
+      color: var(--muted);
+      background: var(--raised);
+      border: 1px solid var(--border);
+      padding: 3px 7px;
+      border-radius: 4px
+    }
+
+    .workarea {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 245px
+    }
+
+    .editor-panel {
+      min-width: 0;
+      display: grid;
+      grid-template-rows: 37px minmax(0, 1fr)
+    }
+
+    .filebar {
+      display: flex;
+      align-items: center;
+      padding: 0 15px;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      font: 12px monospace
+    }
+
+    .filebar span {
+      color: var(--text);
+      border-bottom: 1px solid #aaa;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      padding: 0 10px
+    }
+
+    .editor-wrap {
+      display: grid;
+      grid-template-columns: 48px minmax(0, 1fr);
+      min-height: 0;
+      padding: 13px 0
+    }
+
+    .gutter {
+      font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-align: right;
+      color: #62626b;
+      padding: 0 12px;
+      user-select: none;
+      overflow: hidden;
+      white-space: pre
+    }
+
+    .editor {
       width: 100%;
-      height: calc(100dvh - 32px);
-      padding: 12px;
-      font: 16px/1.5 monospace;
+      height: 100%;
       resize: none;
+      background: transparent;
+      color: var(--text);
+      border: 0;
+      outline: 0;
+      padding: 0 18px 0 8px;
+      font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+      tab-size: 4;
+      white-space: pre;
+      overflow: auto;
+      caret-color: #fff
+    }
+
+    .sidebar {
+      border-left: 1px solid var(--border);
+      background: #181818;
+      overflow: auto
+    }
+
+    .side-section {
+      padding: 17px 15px;
+      border-bottom: 1px solid var(--border)
+    }
+
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--muted);
+      margin-bottom: 12px
+    }
+
+    .member-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--muted);
+      font-size: 12px
+    }
+
+    .avatar {
+      width: 23px;
+      height: 23px;
+      border: 1px solid #555;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: #ddd;
+      font-size: 10px
+    }
+
+    .empty {
+      font-size: 12px;
+      color: #777;
+      line-height: 1.55
+    }
+
+    .statusbar {
+      background: #191919;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 0 14px;
+      color: var(--muted);
+      font: 11px monospace
+    }
+
+    .status-item {
+      display: flex;
+      align-items: center;
+      gap: 6px
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #777
+    }
+
+    .good {
+      color: var(--green)
+    }
+
+    .good .dot {
+      background: var(--green)
+    }
+
+    .warn {
+      color: var(--amber)
+    }
+
+    .warn .dot {
+      background: var(--amber)
+    }
+
+    .error {
+      color: var(--red)
+    }
+
+    .error .dot {
+      background: var(--red)
+    }
+
+    .spacer {
+      flex: 1
+    }
+
+    .conflict {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 14px;
+      border-bottom: 1px solid #59482c;
+      background: #211d16;
+      color: var(--amber);
+      font-size: 12px
+    }
+
+    .conflict.show {
+      display: flex
+    }
+
+    .logs {
+      font: 11px/1.6 ui-monospace, monospace;
+      color: #898991;
+      max-height: 130px;
+      overflow: auto
+    }
+
+    .logline {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px
+    }
+
+    .logline b {
+      font-weight: 400;
+      color: var(--green)
+    }
+
+    .logline b.fail {
+      color: var(--red)
+    }
+
+    dialog {
+      width: min(410px, calc(100% - 32px));
+      padding: 0;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px
+    }
+
+    dialog::backdrop {
+      background: #0009
+    }
+
+    .modal {
+      padding: 22px
+    }
+
+    .modal h2 {
+      font-size: 17px;
+      margin: 0 0 5px
+    }
+
+    .modal p {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 13px
+    }
+
+    .modal label {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin: 12px 0 6px
+    }
+
+    .modal input {
+      width: 100%;
+      padding: 9px 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      color: var(--text);
+      outline: none
+    }
+
+    .modal input:focus {
+      border-color: #777
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 20px
+    }
+
+    .modal-msg {
+      color: var(--amber);
+      font-size: 12px;
+      min-height: 18px;
+      margin-top: 9px
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 48px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 12px;
+      background: #272727;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      display: none
+    }
+
+    .toast.show {
+      display: block
+    }
+
+    @media(max-width:700px) {
+      .dashboard {
+        padding: 56px 20px
+      }
+
+      .cards {
+        grid-template-columns: 1fr
+      }
+
+      .workarea {
+        grid-template-columns: minmax(0, 1fr)
+      }
+
+      .sidebar {
+        display: none
+      }
+
+      .statusbar {
+        gap: 10px
+      }
+
+      .roombar {
+        padding: 0 10px
+      }
+
+      .topbar {
+        padding: 0 14px
+      }
     }
   </style>
 </head>
+
 <body>
-  <textarea aria-label="Shared editor" spellcheck="false"></textarea>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">{ }</span>CodeSync <span style="color:var(--muted);font-weight:400">/
+          demo</span></div>
+      <div class="top-actions"><span class="eyebrow">Professor demo</span></div>
+    </header>
+    <main id="dashboard" class="dashboard">
+      <div class="eyebrow">Network programming · collaborative workspace</div>
+      <h1>Good to see you.</h1>
+      <p class="intro">Create a room or join a session to start collaborating on code.</p>
+      <section class="cards">
+        <article class="card">
+          <div class="card-icon">＋</div>
+          <h2>Create a room</h2>
+          <p>Start a shared Python workspace for your group.</p><button id="createOpen">Create room</button>
+        </article>
+        <article class="card">
+          <div class="card-icon">↗</div>
+          <h2>Join a room</h2>
+          <p>Enter a room code shared by your collaborator.</p><button id="joinOpen">Join with code</button>
+        </article>
+      </section>
+    </main>
+    <main id="workspace" class="workspace" hidden>
+      <div class="roombar">
+        <div class="roommeta"><button id="homeButton" class="subtle" aria-label="Back to dashboard">←</button><span
+            class="roomname">Shared workspace</span><span id="roomCode" class="roomcode">DEMO</span></div>
+        <div class="row"><span class="eyebrow">Python</span><button id="copyCode" class="subtle">Copy code</button>
+        </div>
+      </div>
+      <div class="workarea">
+        <section class="editor-panel">
+          <div class="filebar"><span>main.py</span></div>
+          <div class="editor-wrap">
+            <div id="gutter" class="gutter">1</div><textarea id="editor" class="editor" aria-label="Python code editor"
+              spellcheck="false" autocapitalize="off" autocomplete="off" disabled></textarea>
+          </div>
+        </section>
+        <aside class="sidebar">
+          <section class="side-section">
+            <div class="section-title">Room information</div>
+            <div class="member-row"><span class="roomcode" id="sideCode">DEMO</span><span>Shared document</span></div>
+          </section>
+          <section class="side-section">
+            <div class="section-title">Members</div>
+            <div id="members"></div>
+          </section>
+          <section class="side-section">
+            <div class="section-title">HTTP activity</div>
+            <div id="logs" class="logs">
+              <div class="empty">Request activity will appear here.</div>
+            </div>
+          </section>
+        </aside>
+      </div>
+      <footer class="statusbar"><span id="syncStatus" class="status-item"><i
+            class="dot"></i><span>Connecting</span></span><span class="status-item">Revision <b
+            id="revision">—</b></span><span class="spacer"></span><span>UTF-8</span><span>Python</span></footer>
+    </main>
+  </div>
+  <dialog id="roomDialog">
+    <form id="roomForm" class="modal">
+      <h2 id="dialogTitle">Create room</h2>
+      <p id="dialogCopy">Enter your name to start collaborating.</p><label for="userNameInput">Your name</label><input id="userNameInput" maxlength="40" required autocomplete="nickname"><label
+        for="roomNameInput">Room name</label><input id="roomNameInput" placeholder="e.g. Lab exercise"
+        maxlength="40"><label id="codeLabel" for="roomCodeInput" hidden>Room code</label><input id="roomCodeInput"
+        placeholder="Enter room code" maxlength="32" hidden>
+      <div id="modalMsg" class="modal-msg"></div>
+      <div class="modal-actions"><button type="button" id="cancelDialog" class="subtle">Cancel</button><button
+          type="submit" id="dialogSubmit">Open shared editor</button></div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast"></div>
   <script>
-    const editor = document.querySelector("textarea");
+    const $ = selector => document.querySelector(selector);
+    const editor = $('#editor');
+    const dialog = $('#roomDialog');
+    const memberId = Date.now().toString(36) + Math.random().toString(36).slice(2);
+    let session = null;
+    let mode = 'create';
     let edited = false;
+    let toastTimer;
 
-    editor.addEventListener("input", () => { edited = true; });
+    function setStatus(kind, text) {
+      $('#syncStatus').className = 'status-item ' + kind;
+      $('#syncStatus span').textContent = text;
+    }
 
-    async function sync() {
+    function setLines() {
+      $('#gutter').textContent = Array.from(
+        { length: editor.value.split('\n').length }, (_, index) => index + 1
+      ).join('\n');
+    }
+
+    async function request(current, path, options = {}) {
+      const response = await fetch(path + '?room=' + encodeURIComponent(current.room), options);
+      if (session !== current) throw new Error('Session changed');
+      const row = document.createElement('div');
+      row.className = 'logline';
+      row.textContent = (options.method || 'GET') + ' ' + path + ' ' + response.status;
+      $('#logs .empty')?.remove();
+      $('#logs').prepend(row);
+      while ($('#logs').children.length > 6) $('#logs').lastElementChild.remove();
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return response;
+    }
+
+    async function sync(current) {
+      if (session !== current) return;
       const sending = edited;
-      edited = false;
+      const sentCode = editor.value;
       try {
-        const response = await fetch("/code", sending ? {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code: editor.value })
-        } : { cache: "no-store" });
-
-        if (!response.ok) throw new Error("Sync failed");
-        if (!sending) {
-          const { code } = await response.json();
-          if (!edited && editor.value !== code) editor.value = code;
+        const response = await request(current, '/code', sending ? {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: sentCode })
+        } : { cache: 'no-store' });
+        if (session !== current) return;
+        if (sending) {
+          if (editor.value === sentCode) edited = false;
+        } else {
+          const snapshot = await response.json();
+          if (session !== current) return;
+          $('#revision').textContent = snapshot.revision;
+          if (!edited && editor.value !== snapshot.code) {
+            const start = editor.selectionStart;
+            const end = editor.selectionEnd;
+            editor.value = snapshot.code;
+            editor.setSelectionRange(start, end);
+            setLines();
+          }
+          editor.disabled = false;
         }
+        setStatus('good', edited ? 'Saving…' : 'Synchronized');
       } catch (error) {
-        if (sending) edited = true;
-        console.error(error);
+        if (session === current) setStatus('error', 'Connection unavailable');
       } finally {
-        setTimeout(sync, 200);
+        if (session === current) setTimeout(() => sync(current), 500);
       }
     }
 
-    sync();
+    async function syncMembers(current) {
+      try {
+        const response = await request(current, '/members', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: memberId, name: current.name })
+        });
+        const members = await response.json();
+        if (session !== current) return;
+        $('#members').replaceChildren(...members.map(member => {
+          const row = document.createElement('div');
+          row.className = 'member-row';
+          row.textContent = member.name + (member.id === memberId ? ' (you)' : '');
+          return row;
+        }));
+      } catch (error) {
+        console.error(error);
+      } finally {
+        if (session === current) setTimeout(() => syncMembers(current), 2000);
+      }
+    }
+
+    function showEditor(name, room, roomName) {
+      session = { name, room };
+      edited = false;
+      editor.value = '';
+      editor.disabled = true;
+      $('#members').replaceChildren();
+      $('#logs').replaceChildren();
+      $('#revision').textContent = '—';
+      $('#roomCode').textContent = room;
+      $('#sideCode').textContent = room;
+      $('.roomname').textContent = roomName || room;
+      $('#dashboard').hidden = true;
+      $('#workspace').hidden = false;
+      setStatus('', 'Connecting');
+      setLines();
+      history.replaceState(null, '', '/platform?' + new URLSearchParams({ name, room, roomName: roomName || room }));
+      sync(session);
+      syncMembers(session);
+    }
+
+    function openDialog(nextMode) {
+      mode = nextMode;
+      const joining = mode === 'join';
+      $('#dialogTitle').textContent = joining ? 'Join room' : 'Create room';
+      $('#dialogCopy').textContent = joining ? 'Enter your name and the room code.' : 'Enter your name and a name for your room.';
+      $('#codeLabel').hidden = $('#roomCodeInput').hidden = !joining;
+      $('#roomNameInput').hidden = !joining ? false : true;
+      $('label[for="roomNameInput"]').hidden = joining;
+      $('#roomCodeInput').required = joining;
+      $('#roomNameInput').required = !joining;
+      $('#dialogSubmit').textContent = joining ? 'Join room' : 'Create room';
+      dialog.showModal();
+    }
+
+    $('#createOpen').onclick = () => openDialog('create');
+    $('#joinOpen').onclick = () => openDialog('join');
+    $('#cancelDialog').onclick = () => dialog.close();
+    $('#roomForm').onsubmit = event => {
+      event.preventDefault();
+      const name = $('#userNameInput').value.trim();
+      const roomName = $('#roomNameInput').value.trim();
+      const room = mode === 'join'
+        ? $('#roomCodeInput').value.trim().toUpperCase()
+        : Math.random().toString(36).slice(2, 10).toUpperCase();
+      if (!name || !room || (mode === 'create' && !roomName)) return;
+      dialog.close();
+      showEditor(name, room, mode === 'create' ? roomName : room);
+    };
+    $('#homeButton').onclick = () => {
+      session = null;
+      editor.disabled = true;
+      $('#workspace').hidden = true;
+      $('#dashboard').hidden = false;
+      history.replaceState(null, '', '/');
+    };
+    $('#copyCode').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText($('#roomCode').textContent);
+        $('#toast').textContent = 'Room code copied';
+      } catch {
+        $('#toast').textContent = 'Room code: ' + $('#roomCode').textContent;
+      }
+      $('#toast').classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 2500);
+    };
+    editor.addEventListener('input', () => {
+      edited = true;
+      setStatus('warn', 'Saving…');
+      setLines();
+    });
+    editor.addEventListener('scroll', () => { $('#gutter').scrollTop = editor.scrollTop; });
+    const params = new URLSearchParams(location.search);
+    if (params.get('name')?.trim() && params.get('room')?.trim()) {
+      showEditor(params.get('name').trim(), params.get('room').trim().toUpperCase(), params.get('roomName'));
+    }
+    setLines();
   </script>
 </body>
+
 </html>
