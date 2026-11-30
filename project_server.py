@@ -25,6 +25,15 @@ MAX_HEADER_BYTES = 16 * 1024
 MAX_BODY_BYTES = 1024 * 1024
 REQUEST_TIMEOUT_SECONDS = 5
 EDITOR_PATH = Path(__file__).with_name("editor.html")
+PYODIDE_PATH = Path(__file__).with_name("pyodide")
+PYODIDE_ASSETS = {
+    "pyodide.js": "text/javascript; charset=utf-8",
+    "pyodide.mjs": "text/javascript; charset=utf-8",
+    "pyodide.asm.mjs": "text/javascript; charset=utf-8",
+    "pyodide.asm.wasm": "application/wasm",
+    "python_stdlib.zip": "application/zip",
+    "pyodide-lock.json": "application/json",
+}
 document_lock = threading.Lock()
 documents = {}
 members = {}
@@ -125,6 +134,12 @@ def handle_client(connection, address):
             room = parse_qs(url.query).get("room", ["default"])[0].strip() or "default"
             if method == "GET" and target in ("/", "/platform"):
                 respond(connection, HTTPStatus.OK, EDITOR_PATH.read_bytes(), "text/html; charset=utf-8")
+            elif method == "GET" and target.startswith("/pyodide/"):
+                asset = target[len("/pyodide/"):]
+                if asset in PYODIDE_ASSETS and (PYODIDE_PATH / asset).is_file():
+                    respond(connection, HTTPStatus.OK, (PYODIDE_PATH / asset).read_bytes(), PYODIDE_ASSETS[asset])
+                else:
+                    respond(connection, HTTPStatus.NOT_FOUND, "Not found")
             elif method == "GET" and target == "/code":
                 with document_lock:
                     snapshot = json.dumps(documents.get(room, {"code": "", "revision": 0}))

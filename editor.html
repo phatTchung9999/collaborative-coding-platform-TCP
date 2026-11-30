@@ -151,6 +151,30 @@
       color: var(--bg)
     }
 
+    .recent-workspace {
+      margin-top: 40px;
+      border-top: 1px solid var(--border);
+      padding-top: 24px
+    }
+
+    .recent-workspace h2 {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: .07em
+    }
+
+    .recent-row {
+      display: flex;
+      align-items: center;
+      gap: 12px
+    }
+
+    .recent-row strong { font-size: 14px }
+    .recent-row button { margin-left: auto }
+
     .note {
       margin-top: 48px;
       padding: 14px 16px;
@@ -203,7 +227,7 @@
     .editor-panel {
       min-width: 0;
       display: grid;
-      grid-template-rows: 37px minmax(0, 1fr)
+      grid-template-rows: 37px minmax(0, 1fr) 210px
     }
 
     .filebar {
@@ -222,6 +246,38 @@
       display: flex;
       align-items: center;
       padding: 0 10px
+    }
+
+    .filebar button { margin-left: auto; padding: 4px 10px }
+
+    .terminal {
+      min-height: 0;
+      border-top: 1px solid var(--border);
+      background: #171717;
+      display: grid;
+      grid-template-rows: 34px minmax(0, 1fr)
+    }
+
+    .terminal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      color: var(--muted);
+      font: 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-transform: uppercase
+    }
+
+    .terminal-header button { padding: 2px 8px; font-size: 11px }
+
+    .terminal-output {
+      margin: 0;
+      padding: 6px 14px 14px;
+      overflow: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      color: var(--text);
+      font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace
     }
 
     .editor-wrap {
@@ -281,7 +337,16 @@
       align-items: center;
       gap: 9px;
       color: var(--muted);
-      font-size: 12px
+      font-size: 12px;
+      margin: 8px 0
+    }
+
+    .member-active {
+      width: 7px;
+      height: 7px;
+      flex: none;
+      border-radius: 50%;
+      background: var(--green)
     }
 
     .avatar {
@@ -366,28 +431,6 @@
 
     .conflict.show {
       display: flex
-    }
-
-    .logs {
-      font: 11px/1.6 ui-monospace, monospace;
-      color: #898991;
-      max-height: 130px;
-      overflow: auto
-    }
-
-    .logline {
-      display: flex;
-      justify-content: space-between;
-      gap: 8px
-    }
-
-    .logline b {
-      font-weight: 400;
-      color: var(--green)
-    }
-
-    .logline b.fail {
-      color: var(--red)
     }
 
     dialog {
@@ -506,12 +549,10 @@
 <body>
   <div class="app">
     <header class="topbar">
-      <div class="brand"><span class="brand-mark">{ }</span>CodeSync <span style="color:var(--muted);font-weight:400">/
-          demo</span></div>
-      <div class="top-actions"><span class="eyebrow">Professor demo</span></div>
+      <div class="brand"><span class="brand-mark"></span>CodeSync <span style="color:var(--muted);font-weight:400">
+      <div class="top-actions"><span class="eyebrow">
     </header>
     <main id="dashboard" class="dashboard">
-      <div class="eyebrow">Network programming · collaborative workspace</div>
       <h1>Good to see you.</h1>
       <p class="intro">Create a room or join a session to start collaborating on code.</p>
       <section class="cards">
@@ -526,6 +567,10 @@
           <p>Enter a room code shared by your collaborator.</p><button id="joinOpen">Join with code</button>
         </article>
       </section>
+      <section id="recentWorkspace" class="recent-workspace" hidden>
+        <h2>Recent workspace</h2>
+        <div class="recent-row"><strong id="recentName"></strong><span id="recentCode" class="roomcode"></span><button id="reopenRoom">Open</button></div>
+      </section>
     </main>
     <main id="workspace" class="workspace" hidden>
       <div class="roombar">
@@ -536,11 +581,15 @@
       </div>
       <div class="workarea">
         <section class="editor-panel">
-          <div class="filebar"><span>main.py</span></div>
+          <div class="filebar"><span>main.py</span><button id="runPython" type="button" disabled>Run Python</button></div>
           <div class="editor-wrap">
             <div id="gutter" class="gutter">1</div><textarea id="editor" class="editor" aria-label="Python code editor"
               spellcheck="false" autocapitalize="off" autocomplete="off" disabled></textarea>
           </div>
+          <section class="terminal" aria-label="Python terminal">
+            <div class="terminal-header"><span>Terminal · local Python</span><button id="clearTerminal" type="button">Clear</button></div>
+            <pre id="terminalOutput" class="terminal-output" role="log" aria-live="polite">Run Python to see output here.</pre>
+          </section>
         </section>
         <aside class="sidebar">
           <section class="side-section">
@@ -551,12 +600,6 @@
             <div class="section-title">Members</div>
             <div id="members"></div>
           </section>
-          <section class="side-section">
-            <div class="section-title">HTTP activity</div>
-            <div id="logs" class="logs">
-              <div class="empty">Request activity will appear here.</div>
-            </div>
-          </section>
         </aside>
       </div>
       <footer class="statusbar"><span id="syncStatus" class="status-item"><i
@@ -564,6 +607,35 @@
             id="revision">—</b></span><span class="spacer"></span><span>UTF-8</span><span>Python</span></footer>
     </main>
   </div>
+  <script id="pythonWorker" type="text/plain">
+    let runtime;
+    self.onmessage = async ({ data }) => {
+      try {
+        if (!runtime) {
+          self.postMessage({ type: 'status', text: 'Loading Python runtime…' });
+          try {
+            const { loadPyodide } = await import(data.baseURL + 'pyodide.mjs');
+            runtime = await loadPyodide({ indexURL: data.baseURL });
+          } catch (error) {
+            self.postMessage({ type: 'load-error', text: 'Cannot load the local Python runtime: ' + String(error) + '\n' });
+            return;
+          }
+        }
+        runtime.setStdout({ batched: text => self.postMessage({ type: 'output', text: text + '\n' }) });
+        runtime.setStderr({ batched: text => self.postMessage({ type: 'output', text: text + '\n' }) });
+        runtime.setStdin({ error: true });
+        self.postMessage({ type: 'status', text: 'Running…' });
+        const result = await runtime.runPythonAsync(data.code, { filename: 'main.py' });
+        if (result !== undefined && result !== null) {
+          self.postMessage({ type: 'output', text: String(result) + '\n' });
+          if (result.destroy) result.destroy();
+        }
+        self.postMessage({ type: 'done' });
+      } catch (error) {
+        self.postMessage({ type: 'error', text: String(error) });
+      }
+    };
+  </script>
   <dialog id="roomDialog">
     <form id="roomForm" class="modal">
       <h2 id="dialogTitle">Create room</h2>
@@ -586,6 +658,17 @@
     let mode = 'create';
     let edited = false;
     let toastTimer;
+    let pythonWorker;
+    const recentKey = 'codesync-recent-workspace';
+
+    function renderRecent() {
+      let recent;
+      try { recent = JSON.parse(localStorage.getItem(recentKey)); } catch { return; }
+      if (!recent?.name || !recent?.room) return;
+      $('#recentName').textContent = recent.roomName || recent.room;
+      $('#recentCode').textContent = recent.room;
+      $('#recentWorkspace').hidden = false;
+    }
 
     function setStatus(kind, text) {
       $('#syncStatus').className = 'status-item ' + kind;
@@ -601,12 +684,6 @@
     async function request(current, path, options = {}) {
       const response = await fetch(path + '?room=' + encodeURIComponent(current.room), options);
       if (session !== current) throw new Error('Session changed');
-      const row = document.createElement('div');
-      row.className = 'logline';
-      row.textContent = (options.method || 'GET') + ' ' + path + ' ' + response.status;
-      $('#logs .empty')?.remove();
-      $('#logs').prepend(row);
-      while ($('#logs').children.length > 6) $('#logs').lastElementChild.remove();
       if (!response.ok) throw new Error('HTTP ' + response.status);
       return response;
     }
@@ -636,6 +713,7 @@
             setLines();
           }
           editor.disabled = false;
+          $('#runPython').disabled = false;
         }
         setStatus('good', edited ? 'Saving…' : 'Synchronized');
       } catch (error) {
@@ -657,10 +735,17 @@
         $('#members').replaceChildren(...members.map(member => {
           const row = document.createElement('div');
           row.className = 'member-row';
-          row.textContent = member.name + (member.id === memberId ? ' (you)' : '');
+          const indicator = document.createElement('span');
+          indicator.className = 'member-active';
+          indicator.title = 'Active';
+          indicator.setAttribute('aria-label', 'Active');
+          const label = document.createElement('span');
+          label.textContent = member.name + (member.id === memberId ? ' (you)' : '');
+          row.append(indicator, label);
           return row;
         }));
       } catch (error) {
+        if (session === current) $('#members').replaceChildren();
         console.error(error);
       } finally {
         if (session === current) setTimeout(() => syncMembers(current), 2000);
@@ -669,11 +754,13 @@
 
     function showEditor(name, room, roomName) {
       session = { name, room };
+      try { localStorage.setItem(recentKey, JSON.stringify({ name, room, roomName })); } catch { /* Recent rooms need browser storage. */ }
+      renderRecent();
       edited = false;
       editor.value = '';
       editor.disabled = true;
+      $('#runPython').disabled = true;
       $('#members').replaceChildren();
-      $('#logs').replaceChildren();
       $('#revision').textContent = '—';
       $('#roomCode').textContent = room;
       $('#sideCode').textContent = room;
@@ -686,6 +773,48 @@
       sync(session);
       syncMembers(session);
     }
+
+    function appendTerminal(text) {
+      const output = $('#terminalOutput');
+      output.textContent += text;
+      output.scrollTop = output.scrollHeight;
+    }
+
+    $('#runPython').onclick = () => {
+      $('#terminalOutput').textContent = '';
+      $('#runPython').disabled = true;
+      if (!pythonWorker) {
+        const url = URL.createObjectURL(new Blob([$('#pythonWorker').textContent], { type: 'text/javascript' }));
+        const worker = new Worker(url, { type: 'module' });
+        pythonWorker = worker;
+        URL.revokeObjectURL(url);
+        const timeout = setTimeout(() => {
+          if (pythonWorker !== worker) return;
+          appendTerminal('Python runtime timed out. Try again or restart the server.\n');
+          worker.terminate();
+          pythonWorker = null;
+          $('#runPython').disabled = editor.disabled;
+        }, 20000);
+        worker.onmessage = ({ data }) => {
+          if (pythonWorker !== worker) return;
+          if (data.type === 'status') appendTerminal(data.text + '\n');
+          if (data.type === 'output') appendTerminal(data.text);
+          if (data.type === 'error' || data.type === 'load-error') appendTerminal(data.text + (data.type === 'error' ? '\n' : ''));
+          if (data.type === 'status' && data.text === 'Running…') clearTimeout(timeout);
+          if (data.type === 'done' || data.type === 'error' || data.type === 'load-error') $('#runPython').disabled = editor.disabled;
+          if (data.type === 'load-error') { clearTimeout(timeout); worker.terminate(); pythonWorker = null; }
+        };
+        worker.onerror = () => {
+          clearTimeout(timeout);
+          appendTerminal('Python runtime could not start. Try again or restart the server.\n');
+          worker.terminate();
+          pythonWorker = null;
+          $('#runPython').disabled = editor.disabled;
+        };
+      }
+      pythonWorker.postMessage({ code: editor.value, baseURL: location.origin + '/pyodide/' });
+    };
+    $('#clearTerminal').onclick = () => { $('#terminalOutput').textContent = ''; };
 
     function openDialog(nextMode) {
       mode = nextMode;
@@ -703,6 +832,12 @@
 
     $('#createOpen').onclick = () => openDialog('create');
     $('#joinOpen').onclick = () => openDialog('join');
+    $('#reopenRoom').onclick = () => {
+      try {
+        const recent = JSON.parse(localStorage.getItem(recentKey));
+        if (recent?.name && recent?.room) showEditor(recent.name, recent.room, recent.roomName);
+      } catch { /* Browser storage may be unavailable. */ }
+    };
     $('#cancelDialog').onclick = () => dialog.close();
     $('#roomForm').onsubmit = event => {
       event.preventDefault();
@@ -718,6 +853,7 @@
     $('#homeButton').onclick = () => {
       session = null;
       editor.disabled = true;
+      $('#runPython').disabled = true;
       $('#workspace').hidden = true;
       $('#dashboard').hidden = false;
       history.replaceState(null, '', '/');
@@ -743,6 +879,7 @@
     if (params.get('name')?.trim() && params.get('room')?.trim()) {
       showEditor(params.get('name').trim(), params.get('room').trim().toUpperCase(), params.get('roomName'));
     }
+    renderRecent();
     setLines();
   </script>
 </body>
