@@ -231,14 +231,12 @@
       border-radius: 4px
     }
 
-    .workarea {
-      min-height: 0;
+    .workarea { min-height: 0; overflow: hidden;
       display: grid;
       grid-template-columns: minmax(0, 1fr) 245px
     }
 
-    .editor-panel {
-      min-width: 0;
+    .editor-panel { min-width: 0; min-height: 0; overflow: hidden;
       display: grid;
       grid-template-rows: 37px minmax(0, 1fr) 210px
     }
@@ -266,7 +264,7 @@
     .terminal {
       min-height: 0;
       border-top: 1px solid var(--border);
-      background: #171717;
+      background: var(--surface);
       display: grid;
       grid-template-rows: 34px minmax(0, 1fr)
     }
@@ -284,6 +282,7 @@
     .terminal-header button { padding: 2px 8px; font-size: 11px }
 
     .terminal-output {
+      min-height: 0;
       margin: 0;
       padding: 6px 14px 14px;
       overflow: auto;
@@ -542,7 +541,7 @@
     .editor-panel { --terminal-height: 210px; grid-template-rows: 37px auto minmax(0, 1fr) 5px var(--terminal-height) }
     .tabs { grid-row: 1 }
     .lock-banner { grid-row: 2 }
-    .editor-stage { grid-row: 3 }
+    .editor-stage { grid-row: 3; overflow: hidden }
     .terminal-resizer { grid-row: 4; position: relative; cursor: ns-resize; background: var(--border); touch-action: none }
     .terminal-resizer::after { content: ""; position: absolute; inset: -3px 0; z-index: 3 }
     .terminal-resizer:hover, .terminal-resizer.dragging { background: #777 }

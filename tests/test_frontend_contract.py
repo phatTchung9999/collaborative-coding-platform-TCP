@@ -49,6 +49,15 @@ class FrontendContractTests(unittest.TestCase):
     def test_explorer_uses_the_room_name_not_the_room_code(self):
         self.assertIn("$('#projectTitle').textContent = entries.length ? (session.roomName || project.name || session.room) : 'No folder opened';", HTML)
 
+    def test_long_terminal_output_stays_inside_the_workspace(self):
+        self.assertIn(".workarea { min-height: 0; overflow: hidden;", HTML)
+        self.assertIn(".editor-panel { min-width: 0; min-height: 0; overflow: hidden;", HTML)
+        self.assertIn(".terminal-output {\n      min-height: 0;", HTML)
+
+    def test_editor_content_cannot_show_through_the_terminal(self):
+        self.assertIn(".editor-stage { grid-row: 3; overflow: hidden }", HTML)
+        self.assertIn("background: var(--surface);", HTML[HTML.index(".terminal {"):HTML.index(".terminal-header {")])
+
 
 if __name__ == "__main__":
     unittest.main()
