@@ -11,3 +11,6 @@ skills/
 __pycache__/
 *.py[cod]
 .DS_Store
+codesync.db
+codesync.db-shm
+codesync.db-wal

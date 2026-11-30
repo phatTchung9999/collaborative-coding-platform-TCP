@@ -209,6 +209,19 @@
       font-weight: 600
     }
 
+    .room-detail {
+      display: grid;
+      grid-template-columns: 72px minmax(0, 1fr);
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px
+    }
+
+    .room-detail-label {
+      color: var(--muted);
+      font-size: 12px
+    }
+
     .roomcode {
       font: 12px monospace;
       color: var(--muted);
@@ -514,6 +527,56 @@
       display: block
     }
 
+    .workarea { grid-template-columns: 230px minmax(0, 1fr) 245px }
+    .explorer { min-width: 0; border-right: 1px solid var(--border); background: #181818; overflow: auto }
+    .explorer-head { height: 37px; display: flex; align-items: center; padding: 0 12px; border-bottom: 1px solid var(--border) }
+    .explorer-head strong { font-size: 11px; text-transform: uppercase; letter-spacing: .08em }
+    .explorer-actions { margin-left: auto; display: flex; gap: 2px }
+    .icon-button { border: 0; padding: 3px 6px; background: transparent; color: var(--muted); border-radius: 4px }
+    .project-title { padding: 8px 10px; font-size: 12px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+    .tree-row { width: 100%; border: 0; border-radius: 0; padding: 4px 8px; display: flex; align-items: center; gap: 6px; background: transparent; text-align: left; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace }
+    .tree-row:hover, .tree-row.active { background: var(--raised) }
+    .tree-icon { color: var(--muted); width: 14px; text-align: center }
+    .no-folder { padding: 22px 14px; color: var(--muted); font-size: 12px }
+    .no-folder button { width: 100%; margin-top: 12px }
+    .editor-panel { --terminal-height: 210px; grid-template-rows: 37px auto minmax(0, 1fr) 5px var(--terminal-height) }
+    .tabs { grid-row: 1 }
+    .lock-banner { grid-row: 2 }
+    .editor-stage { grid-row: 3 }
+    .terminal-resizer { grid-row: 4; position: relative; cursor: ns-resize; background: var(--border); touch-action: none }
+    .terminal-resizer::after { content: ""; position: absolute; inset: -3px 0; z-index: 3 }
+    .terminal-resizer:hover, .terminal-resizer.dragging { background: #777 }
+    .terminal { grid-row: 5 }
+    .tabs { min-width: 0; display: flex; align-items: stretch; border-bottom: 1px solid var(--border); overflow-x: auto; background: #181818 }
+    .tab { flex: none; display: flex; align-items: center; gap: 8px; max-width: 190px; padding: 0 12px; border: 0; border-right: 1px solid var(--border); border-radius: 0; background: #181818; color: var(--muted); font: 12px ui-monospace, SFMono-Regular, Menlo, monospace }
+    .tab.active { color: var(--text); background: var(--bg); border-top: 1px solid #aaa }
+    .tab-name { overflow: hidden; text-overflow: ellipsis }
+    .tab-close { color: var(--muted) }
+    .editor-toolbar { position: absolute; right: 12px; top: 8px; z-index: 2; display: flex; gap: 6px }
+    .editor-toolbar button { padding: 8px 12px }
+    .editor-stage { position: relative; min-height: 0 }
+    .welcome { height: 100%; display: grid; place-items: center; padding: 30px }
+    .welcome-inner { width: min(640px, 100%) }
+    .welcome h2 { font-size: 25px; margin: 0 0 8px }
+    .welcome p { color: var(--muted); margin: 0 0 26px }
+    .welcome-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px }
+    .welcome-action { min-height: 90px; text-align: left; padding: 14px }
+    .welcome-action strong, .welcome-action small { display: block }
+    .welcome-action small { color: var(--muted); margin-top: 5px }
+    .lock-banner { padding: 7px 12px; border-bottom: 1px solid #59482c; background: #211d16; color: var(--amber); font-size: 12px; display: flex; align-items: center; gap: 10px }
+    .lock-banner button { margin-left: auto; padding: 3px 8px }
+    .activity-section { min-height: 190px }
+    .activity-list { max-height: 280px; overflow-y: auto }
+    .activity-item { padding: 7px 0; border-bottom: 1px solid #292929; color: var(--muted); font-size: 11px }
+    .activity-item strong { display: block; color: var(--text); font-weight: 500 }
+    .activity-item time { color: #707078 }
+    .activity-more { width: 100%; margin-top: 10px; padding: 5px }
+    .danger { color: var(--red) }
+    .member-copy { min-width: 0 }
+    .member-copy span { display: block }
+    .member-editing { color: var(--green); font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+    .close-room { color: var(--red); background: transparent }
+
     @media(max-width:700px) {
       .dashboard {
         padding: 56px 20px
@@ -524,7 +587,7 @@
       }
 
       .workarea {
-        grid-template-columns: minmax(0, 1fr)
+        grid-template-columns: 180px minmax(0, 1fr)
       }
 
       .sidebar {
@@ -574,18 +637,41 @@
     </main>
     <main id="workspace" class="workspace" hidden>
       <div class="roombar">
-        <div class="roommeta"><button id="homeButton" class="subtle" aria-label="Back to dashboard">←</button><span
-            class="roomname">Shared workspace</span><span id="roomCode" class="roomcode">DEMO</span></div>
-        <div class="row"><span class="eyebrow">Python</span><button id="copyCode" class="subtle">Copy code</button>
+        <div class="roommeta"><button id="homeButton" class="subtle" aria-label="Back to dashboard">←</button></div>
+        <div class="row"><span class="eyebrow">Python</span><button id="closeRoom" class="close-room">Close room permanently</button>
         </div>
       </div>
       <div class="workarea">
+        <aside id="explorer" class="explorer" aria-label="Project explorer">
+          <div class="explorer-head"><strong>Explorer</strong><div class="explorer-actions">
+            <button id="newFile" class="icon-button" title="New file" aria-label="New file">＋</button>
+            <button id="newFolder" class="icon-button" title="New folder" aria-label="New folder">▱</button>
+            <button id="uploadFiles" class="icon-button" title="Upload files" aria-label="Upload files">↑</button>
+          </div></div>
+          <div id="projectTitle" class="project-title">No folder opened</div>
+          <div id="projectTree"></div>
+          <div id="noFolder" class="no-folder">You have not opened a folder.<button id="explorerOpenFolder">Open Folder</button></div>
+        </aside>
         <section class="editor-panel">
-          <div class="filebar"><span>main.py</span><button id="runPython" type="button" disabled>Run Python</button></div>
-          <div class="editor-wrap">
-            <div id="gutter" class="gutter">1</div><textarea id="editor" class="editor" aria-label="Python code editor"
-              spellcheck="false" autocapitalize="off" autocomplete="off" disabled></textarea>
+          <div id="editorTabs" class="tabs" aria-label="Open files"></div>
+          <div id="lockBanner" class="lock-banner" hidden><span id="lockMessage"></span><button id="takeoverLock">Take over</button></div>
+          <div class="editor-stage">
+            <section id="welcomeView" class="welcome">
+              <div class="welcome-inner"><h2>Start coding together</h2><p>Open a local folder or create a text file. The project will be shared with everyone in this room.</p>
+                <div class="welcome-actions">
+                  <button id="openFolder" class="welcome-action"><strong>Open Folder</strong><small>Upload a folder of text and code files</small></button>
+                  <button id="welcomeUploadFiles" class="welcome-action"><strong>Upload Files</strong><small>Add one or more files</small></button>
+                  <button id="welcomeNewFile" class="welcome-action"><strong>New File</strong><small>Create an empty shared file</small></button>
+                </div>
+              </div>
+            </section>
+            <div id="editorView" class="editor-wrap" hidden>
+              <div id="gutter" class="gutter">1</div><textarea id="editor" class="editor" aria-label="Code editor"
+                spellcheck="false" autocapitalize="off" autocomplete="off" disabled></textarea>
+            </div>
+            <div class="editor-toolbar"><button id="runPython" type="button" disabled>Run Python</button><button id="stopPython" type="button" hidden>Stop</button></div>
           </div>
+          <div id="terminalResizer" class="terminal-resizer" role="separator" aria-label="Resize terminal" aria-orientation="horizontal" tabindex="0"></div>
           <section class="terminal" aria-label="Python terminal">
             <div class="terminal-header"><span>Terminal · local Python</span><button id="clearTerminal" type="button">Clear</button></div>
             <pre id="terminalOutput" class="terminal-output" role="log" aria-live="polite">Run Python to see output here.</pre>
@@ -594,11 +680,17 @@
         <aside class="sidebar">
           <section class="side-section">
             <div class="section-title">Room information</div>
-            <div class="member-row"><span class="roomcode" id="sideCode">DEMO</span><span>Shared document</span></div>
+            <div class="room-detail"><span class="room-detail-label">Name</span><span class="roomname">Shared workspace</span></div>
+            <div class="room-detail"><span class="room-detail-label">Code</span><span class="roomcode" id="roomCode">DEMO</span></div>
           </section>
           <section class="side-section">
             <div class="section-title">Members</div>
             <div id="members"></div>
+          </section>
+          <section class="side-section activity-section">
+            <div class="section-title">Project activity</div>
+            <div id="activityList" class="activity-list"></div>
+            <button id="loadOlderActivity" class="activity-more" hidden>Load older</button>
           </section>
         </aside>
       </div>
@@ -648,18 +740,90 @@
           type="submit" id="dialogSubmit">Open shared editor</button></div>
     </form>
   </dialog>
+  <dialog id="entryDialog">
+    <form id="entryForm" class="modal"><h2 id="entryTitle">New file</h2><p>Use a relative path to place it inside a folder.</p>
+      <label for="entryPath">Path</label><input id="entryPath" required placeholder="src/main.py">
+      <div id="entryMessage" class="modal-msg"></div><div class="modal-actions"><button type="button" id="cancelEntry" class="subtle">Cancel</button><button type="submit">Create</button></div>
+    </form>
+  </dialog>
+  <dialog id="conflictDialog">
+    <div class="modal"><h2>File changed elsewhere</h2><p>A newer revision exists in this room. Reload the shared copy or overwrite it with your current editor content.</p>
+      <div class="modal-actions"><button id="reloadFile" class="subtle">Reload shared copy</button><button id="overwriteFile">Overwrite</button></div>
+    </div>
+  </dialog>
+  <dialog id="closeRoomDialog">
+    <form id="closeRoomForm" class="modal"><h2>Close room permanently?</h2><p>This deletes every shared file, lock, revision, and activity event in this room. This cannot be undone.</p>
+      <label for="closeRoomCode">Type the room code to confirm</label><input id="closeRoomCode" autocomplete="off">
+      <div class="modal-actions"><button type="button" id="cancelCloseRoom" class="subtle">Cancel</button><button type="submit" id="confirmCloseRoom" class="danger" disabled>Delete room</button></div>
+    </form>
+  </dialog>
+  <input id="folderInput" type="file" webkitdirectory multiple hidden>
+  <input id="filesInput" type="file" multiple hidden>
   <div id="toast" class="toast"></div>
   <script>
     const $ = selector => document.querySelector(selector);
     const editor = $('#editor');
-    const dialog = $('#roomDialog');
+    const roomDialog = $('#roomDialog');
+    const entryDialog = $('#entryDialog');
     const memberId = Date.now().toString(36) + Math.random().toString(36).slice(2);
+    const recentKey = 'codesync-recent-workspace';
+    const openTabs = new Map();
     let session = null;
-    let mode = 'create';
-    let edited = false;
+    let roomMode = 'create';
+    let entryKind = 'file';
+    let activePath = null;
+    let project = { entries: [] };
+    let activityBefore = null;
+    const saveTimers = new Map();
     let toastTimer;
     let pythonWorker;
-    const recentKey = 'codesync-recent-workspace';
+    let pythonRunning = false;
+    let activeMembers = [];
+    let conflictPath = null;
+    let activityLoading = false;
+    let activityExpanded = false;
+
+    function setStatus(kind, text) {
+      $('#syncStatus').className = 'status-item ' + kind;
+      $('#syncStatus span').textContent = text;
+    }
+
+    function setLines() {
+      $('#gutter').textContent = Array.from({ length: editor.value.split('\n').length }, (_, i) => i + 1).join('\n');
+    }
+
+    function showToast(text) {
+      $('#toast').textContent = text;
+      $('#toast').classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 2400);
+    }
+
+    function setTerminalHeight(height) {
+      const panel = $('.editor-panel');
+      const maximum = Math.max(100, panel.clientHeight - 180);
+      const next = Math.max(100, Math.min(maximum, height));
+      panel.style.setProperty('--terminal-height', `${next}px`);
+      try { localStorage.setItem('codesync-terminal-height', String(next)); } catch {}
+    }
+
+    async function api(path, options = {}, params = {}) {
+      const current = session;
+      if (!current) throw new Error('No room is open');
+      const query = new URLSearchParams({ room: current.room, ...params });
+      const response = await fetch(path + '?' + query, options);
+      let data;
+      const type = response.headers.get('content-type') || '';
+      data = type.includes('application/json') ? await response.json() : await response.text();
+      if (session !== current) throw new Error('Room changed');
+      if (!response.ok) {
+        const error = new Error(data.error || `HTTP ${response.status}`);
+        error.status = response.status;
+        error.data = data;
+        throw error;
+      }
+      return data;
+    }
 
     function renderRecent() {
       let recent;
@@ -670,217 +834,484 @@
       $('#recentWorkspace').hidden = false;
     }
 
-    function setStatus(kind, text) {
-      $('#syncStatus').className = 'status-item ' + kind;
-      $('#syncStatus span').textContent = text;
+    function renderTree() {
+      const entries = project.entries || [];
+      $('#projectTitle').textContent = entries.length ? (session.roomName || project.name || session.room) : 'No folder opened';
+      $('#noFolder').hidden = entries.length > 0;
+      $('#projectTree').replaceChildren(...entries.map(entry => {
+        const row = document.createElement(entry.kind === 'file' ? 'button' : 'div');
+        row.className = 'tree-row' + (entry.path === activePath ? ' active' : '');
+        row.style.paddingLeft = `${8 + (entry.path.split('/').length - 1) * 14}px`;
+        const icon = document.createElement('span');
+        icon.className = 'tree-icon';
+        icon.textContent = entry.kind === 'folder' ? '▾' : entry.path.endsWith('.py') ? '◇' : '≡';
+        const name = document.createElement('span');
+        name.textContent = entry.path.split('/').pop();
+        row.append(icon, name);
+        if (entry.kind === 'file') row.onclick = () => openFile(entry.path);
+        return row;
+      }));
+      const empty = !entries.some(entry => entry.kind === 'file');
+      $('#welcomeView').hidden = !empty || !!activePath;
     }
 
-    function setLines() {
-      $('#gutter').textContent = Array.from(
-        { length: editor.value.split('\n').length }, (_, index) => index + 1
-      ).join('\n');
+    function renderTabs() {
+      $('#editorTabs').replaceChildren(...[...openTabs.values()].map(tab => {
+        const button = document.createElement('button');
+        button.className = 'tab' + (tab.path === activePath ? ' active' : '');
+        const name = document.createElement('span');
+        name.className = 'tab-name';
+        name.textContent = (tab.dirty ? '● ' : '') + tab.path.split('/').pop();
+        const close = document.createElement('span');
+        close.className = 'tab-close';
+        close.textContent = '×';
+        close.onclick = event => { event.stopPropagation(); closeTab(tab.path); };
+        button.append(name, close);
+        button.onclick = () => activateTab(tab.path);
+        return button;
+      }));
     }
 
-    async function request(current, path, options = {}) {
-      const response = await fetch(path + '?room=' + encodeURIComponent(current.room), options);
-      if (session !== current) throw new Error('Session changed');
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      return response;
-    }
-
-    async function sync(current) {
-      if (session !== current) return;
-      const sending = edited;
-      const sentCode = editor.value;
-      try {
-        const response = await request(current, '/code', sending ? {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code: sentCode })
-        } : { cache: 'no-store' });
-        if (session !== current) return;
-        if (sending) {
-          if (editor.value === sentCode) edited = false;
-        } else {
-          const snapshot = await response.json();
-          if (session !== current) return;
-          $('#revision').textContent = snapshot.revision;
-          if (!edited && editor.value !== snapshot.code) {
-            const start = editor.selectionStart;
-            const end = editor.selectionEnd;
-            editor.value = snapshot.code;
-            editor.setSelectionRange(start, end);
-            setLines();
-          }
-          editor.disabled = false;
-          $('#runPython').disabled = false;
-        }
-        setStatus('good', edited ? 'Saving…' : 'Synchronized');
-      } catch (error) {
-        if (session === current) setStatus('error', 'Connection unavailable');
-      } finally {
-        if (session === current) setTimeout(() => sync(current), 500);
+    function displayActiveTab() {
+      const tab = openTabs.get(activePath);
+      $('#editorView').hidden = !tab;
+      $('#welcomeView').hidden = !!tab || (project.entries || []).some(entry => entry.kind === 'file');
+      if (!tab) {
+        editor.value = '';
+        editor.disabled = true;
+        $('#runPython').disabled = true;
+        $('#revision').textContent = '—';
+        return;
       }
+      editor.value = tab.content;
+      editor.disabled = tab.readOnly;
+      $('#revision').textContent = tab.revision;
+      $('#runPython').disabled = tab.readOnly || !tab.path.endsWith('.py');
+      $('#lockBanner').hidden = !tab.readOnly;
+      $('#lockMessage').textContent = tab.lock ? `${tab.lock.member_name} is editing this file.` : '';
+      setLines();
+    }
+
+    async function openFile(path) {
+      if (openTabs.has(path)) return activateTab(path);
+      const current = session;
+      try {
+        const file = await api('/file', { cache: 'no-store' }, { path });
+        if (session !== current) return;
+        const tab = { path, content: file.content, revision: file.revision, dirty: false, readOnly: false, lock: file.lock };
+        if (!file.lock || file.lock.member_id === memberId) {
+          try {
+            await api('/lock', jsonOptions({ action: 'acquire', member_id: memberId, member_name: current.name }), { path });
+          } catch (error) {
+            if (error.status === 409) { tab.readOnly = true; tab.lock = error.data.lock; }
+            else throw error;
+          }
+        } else { tab.readOnly = true; }
+        openTabs.set(path, tab);
+        activateTab(path);
+      } catch (error) { showToast(error.message); }
+    }
+
+    function activateTab(path) {
+      const current = openTabs.get(activePath);
+      if (current) current.content = editor.value;
+      activePath = path;
+      renderTabs();
+      renderTree();
+      displayActiveTab();
+    }
+
+    async function closeTab(path) {
+      const tab = openTabs.get(path);
+      if (tab?.dirty) {
+        await saveTab(path);
+        if (tab.dirty) return;
+      }
+      if (tab && !tab.readOnly) api('/lock', jsonOptions({ action: 'release', member_id: memberId, member_name: session.name }), { path }).catch(() => {});
+      clearTimeout(saveTimers.get(path));
+      saveTimers.delete(path);
+      openTabs.delete(path);
+      if (activePath === path) activePath = [...openTabs.keys()].at(-1) || null;
+      renderTabs();
+      renderTree();
+      displayActiveTab();
+    }
+
+    function jsonOptions(value) {
+      return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) };
+    }
+
+    async function loadProject() {
+      project = await api('/project', { cache: 'no-store' });
+      renderTree();
+      renderMembers();
+    }
+
+    function allowedUploadPath(path) {
+      const blocked = new Set(['.git', '__pycache__', '.DS_Store']);
+      return path.split('/').every(part => part && !blocked.has(part));
+    }
+
+    async function readUploads(fileList) {
+      const current = session;
+      const candidates = [...fileList].filter(file => allowedUploadPath(file.webkitRelativePath || file.name));
+      const entries = [];
+      for (const file of candidates) {
+        let content;
+        try { content = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()); }
+        catch { continue; }
+        if (session !== current) throw new Error('Room changed');
+        entries.push({ path: file.webkitRelativePath || file.name, content });
+      }
+      if (!entries.length) throw new Error('No UTF-8 text or code files were selected');
+      return { current, entries };
+    }
+
+    async function importFolder(fileList) {
+      try {
+        const { current, entries } = await readUploads(fileList);
+        if ((project.entries || []).length && !confirm('Replace the current shared project with these files?')) return;
+        setStatus('warn', 'Uploading…');
+        project = await api('/project/import', jsonOptions({ room_name: current.roomName, member_name: current.name, entries }));
+        openTabs.clear(); activePath = null;
+        renderTabs(); renderTree(); displayActiveTab();
+        setStatus('good', 'Synchronized');
+        await loadActivity(true);
+      } catch (error) { setStatus('error', 'Upload failed'); showToast(error.message); }
+    }
+
+    async function addFiles(fileList) {
+      try {
+        const { current, entries } = await readUploads(fileList);
+        setStatus('warn', 'Uploading…');
+        for (const entry of entries) {
+          await api('/entries', jsonOptions({ path: entry.path, kind: 'file', member_name: current.name }));
+          await api('/file', jsonOptions({ content: entry.content, revision: 0, member_id: memberId, member_name: current.name }), { path: entry.path });
+        }
+        await loadProject(); await loadActivity(true); setStatus('good', 'Synchronized');
+      } catch (error) { setStatus('error', 'Upload failed'); showToast(error.message); }
+    }
+
+    function openEntryDialog(kind) {
+      entryKind = kind;
+      $('#entryTitle').textContent = kind === 'file' ? 'New file' : 'New folder';
+      $('#entryPath').placeholder = kind === 'file' ? 'src/main.py' : 'src/utils';
+      $('#entryPath').value = '';
+      $('#entryMessage').textContent = '';
+      entryDialog.showModal();
+      $('#entryPath').focus();
+    }
+
+    function scheduleSave(path) {
+      clearTimeout(saveTimers.get(path));
+      saveTimers.set(path, setTimeout(() => saveTab(path), 450));
+    }
+
+    async function saveTab(path, force = false) {
+      const tab = openTabs.get(path);
+      if (!tab || tab.readOnly || !tab.dirty || tab.saving) return;
+      const content = tab.content;
+      const revision = tab.revision;
+      tab.saving = true;
+      setStatus('warn', 'Saving…');
+      try {
+        const saved = await api('/file', jsonOptions({ content, revision, member_id: memberId, member_name: session.name, force }), { path });
+        tab.revision = saved.revision;
+        tab.dirty = tab.content !== content;
+        if (activePath === path) $('#revision').textContent = saved.revision;
+        renderTabs();
+        if (tab.dirty) scheduleSave(path); else setStatus('good', 'Synchronized');
+      } catch (error) {
+        if (error.status === 409 && error.data.current_revision !== undefined) {
+          conflictPath = path;
+          activateTab(path);
+          $('#conflictDialog').showModal();
+        } else if (error.status === 409 && error.data.lock) {
+          tab.readOnly = true; tab.lock = error.data.lock;
+          if (activePath === path) displayActiveTab();
+        }
+        setStatus('error', error.status === 409 ? 'Conflict' : 'Connection unavailable');
+      } finally {
+        tab.saving = false;
+      }
+    }
+
+    async function reloadFile(path) {
+      const tab = openTabs.get(path);
+      if (!tab) return;
+      const file = await api('/file', { cache: 'no-store' }, { path });
+      tab.content = file.content; tab.revision = file.revision; tab.dirty = false;
+      if (activePath === path) displayActiveTab();
+      renderTabs(); setStatus('good', 'Synchronized');
+    }
+
+    function renderMembers() {
+      const editingByMember = new Map((project.locks || []).map(lock => [lock.member_id, lock.path]));
+      $('#members').replaceChildren(...activeMembers.map(member => {
+        const row = document.createElement('div'); row.className = 'member-row';
+        const dot = document.createElement('span'); dot.className = 'member-active'; dot.title = 'Active';
+        const copy = document.createElement('div'); copy.className = 'member-copy';
+        const label = document.createElement('span'); label.textContent = member.name + (member.id === memberId ? ' (you)' : '');
+        copy.append(label);
+        const editing = editingByMember.get(member.id);
+        if (editing) {
+          const detail = document.createElement('span'); detail.className = 'member-editing';
+          detail.textContent = `editing ${editing}`; copy.append(detail);
+        }
+        row.append(dot, copy); return row;
+      }));
     }
 
     async function syncMembers(current) {
       try {
-        const response = await request(current, '/members', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: memberId, name: current.name })
-        });
-        const members = await response.json();
+        const members = await api('/members', jsonOptions({ id: memberId, name: current.name }));
         if (session !== current) return;
-        $('#members').replaceChildren(...members.map(member => {
-          const row = document.createElement('div');
-          row.className = 'member-row';
-          const indicator = document.createElement('span');
-          indicator.className = 'member-active';
-          indicator.title = 'Active';
-          indicator.setAttribute('aria-label', 'Active');
-          const label = document.createElement('span');
-          label.textContent = member.name + (member.id === memberId ? ' (you)' : '');
-          row.append(indicator, label);
-          return row;
-        }));
-      } catch (error) {
-        if (session === current) $('#members').replaceChildren();
-        console.error(error);
-      } finally {
-        if (session === current) setTimeout(() => syncMembers(current), 2000);
-      }
+        activeMembers = members;
+        renderMembers();
+      } catch { if (session === current) $('#members').replaceChildren(); }
+      if (session === current) setTimeout(() => syncMembers(current), 2000);
     }
 
-    function showEditor(name, room, roomName) {
-      session = { name, room };
-      try { localStorage.setItem(recentKey, JSON.stringify({ name, room, roomName })); } catch { /* Recent rooms need browser storage. */ }
+    async function loadActivity(reset = false) {
+      if (activityLoading) return;
+      activityLoading = true;
+      if (reset) { activityBefore = null; $('#activityList').replaceChildren(); }
+      try {
+        const params = { limit: 20 };
+        if (activityBefore) params.before = activityBefore;
+        const rows = await api('/activity', { cache: 'no-store' }, params);
+        for (const item of rows) {
+          const row = document.createElement('div'); row.className = 'activity-item';
+          const message = document.createElement('strong'); message.textContent = `${item.member_name} ${item.action}${item.path ? ' · ' + item.path : ''}`;
+          const time = document.createElement('time'); time.textContent = new Date(item.created_at * 1000).toLocaleString();
+          row.dataset.activityId = item.id;
+          row.append(message, time);
+          if (!$('#activityList').querySelector(`[data-activity-id="${item.id}"]`)) $('#activityList').append(row);
+        }
+        activityBefore = rows.at(-1)?.id || activityBefore;
+        $('#loadOlderActivity').hidden = rows.length < 20;
+      } catch { /* Activity is supplementary to editing. */ }
+      finally { activityLoading = false; }
+    }
+
+    async function showEditor(name, room, roomName, create = false) {
+      session = { name, room, roomName: roomName || room };
+      openTabs.clear(); activePath = null; project = { entries: [] };
+      activeMembers = []; renderMembers();
+      renderTabs(); renderTree(); displayActiveTab();
+      activityBefore = null; activityExpanded = false;
+      try { localStorage.setItem(recentKey, JSON.stringify(session)); } catch {}
       renderRecent();
-      edited = false;
-      editor.value = '';
-      editor.disabled = true;
-      $('#runPython').disabled = true;
-      $('#members').replaceChildren();
-      $('#revision').textContent = '—';
       $('#roomCode').textContent = room;
-      $('#sideCode').textContent = room;
-      $('.roomname').textContent = roomName || room;
-      $('#dashboard').hidden = true;
-      $('#workspace').hidden = false;
+      $('.roomname').textContent = session.roomName;
+      $('#dashboard').hidden = true; $('#workspace').hidden = false;
+      history.replaceState(null, '', '/platform?' + new URLSearchParams(session));
       setStatus('', 'Connecting');
-      setLines();
-      history.replaceState(null, '', '/platform?' + new URLSearchParams({ name, room, roomName: roomName || room }));
-      sync(session);
-      syncMembers(session);
+      try {
+        if (create) await api('/project', jsonOptions({ room_name: session.roomName, member_name: session.name }));
+        await loadProject();
+        session.roomName = project.name || session.roomName;
+        $('.roomname').textContent = session.roomName;
+        setStatus('good', 'Synchronized');
+      } catch { setStatus('error', 'Connection unavailable'); }
+      syncMembers(session); loadActivity(true);
     }
 
-    function appendTerminal(text) {
-      const output = $('#terminalOutput');
-      output.textContent += text;
-      output.scrollTop = output.scrollHeight;
+    function appendTerminal(text) { const output = $('#terminalOutput'); output.textContent += text; output.scrollTop = output.scrollHeight; }
+
+    function stopPython() {
+      if (!pythonRunning || !pythonWorker) return;
+      pythonWorker.terminate();
+      pythonWorker = null;
+      pythonRunning = false;
+      $('#stopPython').hidden = true;
+      appendTerminal('^C\nProcess interrupted.\n');
+      displayActiveTab();
+    }
+
+    function handlePythonInterrupt(event) {
+      if (!pythonRunning || !(event.ctrlKey || event.metaKey) || (event.code !== 'KeyC' && event.key.toLowerCase() !== 'c')) return false;
+      event.preventDefault();
+      event.stopPropagation();
+      stopPython();
+      return true;
     }
 
     $('#runPython').onclick = () => {
-      $('#terminalOutput').textContent = '';
-      $('#runPython').disabled = true;
+      const tab = openTabs.get(activePath); if (!tab || !tab.path.endsWith('.py')) return;
+      $('#terminalOutput').textContent = ''; $('#runPython').disabled = true;
+      pythonRunning = true; $('#stopPython').hidden = false;
       if (!pythonWorker) {
         const url = URL.createObjectURL(new Blob([$('#pythonWorker').textContent], { type: 'text/javascript' }));
-        const worker = new Worker(url, { type: 'module' });
-        pythonWorker = worker;
-        URL.revokeObjectURL(url);
-        const timeout = setTimeout(() => {
-          if (pythonWorker !== worker) return;
-          appendTerminal('Python runtime timed out. Try again or restart the server.\n');
-          worker.terminate();
-          pythonWorker = null;
-          $('#runPython').disabled = editor.disabled;
-        }, 20000);
-        worker.onmessage = ({ data }) => {
-          if (pythonWorker !== worker) return;
-          if (data.type === 'status') appendTerminal(data.text + '\n');
-          if (data.type === 'output') appendTerminal(data.text);
-          if (data.type === 'error' || data.type === 'load-error') appendTerminal(data.text + (data.type === 'error' ? '\n' : ''));
-          if (data.type === 'status' && data.text === 'Running…') clearTimeout(timeout);
-          if (data.type === 'done' || data.type === 'error' || data.type === 'load-error') $('#runPython').disabled = editor.disabled;
-          if (data.type === 'load-error') { clearTimeout(timeout); worker.terminate(); pythonWorker = null; }
+        pythonWorker = new Worker(url, { type: 'module' }); URL.revokeObjectURL(url);
+        pythonWorker.onmessage = ({ data }) => {
+          if (data.type === 'status' || data.type === 'output') appendTerminal(data.text + (data.type === 'status' ? '\n' : ''));
+          if (data.type === 'error' || data.type === 'load-error') appendTerminal(data.text + '\n');
+          if (['done', 'error', 'load-error'].includes(data.type)) {
+            pythonRunning = false; $('#stopPython').hidden = true;
+            const current = openTabs.get(activePath);
+            $('#runPython').disabled = !current || current.readOnly || !current.path.endsWith('.py');
+          }
+          if (data.type === 'load-error') { pythonWorker.terminate(); pythonWorker = null; }
         };
-        worker.onerror = () => {
-          clearTimeout(timeout);
-          appendTerminal('Python runtime could not start. Try again or restart the server.\n');
-          worker.terminate();
-          pythonWorker = null;
-          $('#runPython').disabled = editor.disabled;
-        };
+        pythonWorker.onerror = () => { appendTerminal('Python runtime could not start.\n'); pythonWorker = null; pythonRunning = false; $('#stopPython').hidden = true; displayActiveTab(); };
       }
       pythonWorker.postMessage({ code: editor.value, baseURL: location.origin + '/pyodide/' });
     };
-    $('#clearTerminal').onclick = () => { $('#terminalOutput').textContent = ''; };
+    $('#stopPython').onclick = stopPython;
 
-    function openDialog(nextMode) {
-      mode = nextMode;
-      const joining = mode === 'join';
+    editor.oninput = () => {
+      const tab = openTabs.get(activePath); if (!tab) return;
+      tab.content = editor.value; tab.dirty = true; renderTabs(); setLines(); setStatus('warn', 'Saving…');
+      scheduleSave(tab.path);
+    };
+    editor.onkeydown = event => {
+      if (handlePythonInterrupt(event)) return;
+      if (event.key === 'Tab') {
+        event.preventDefault();
+        const start = editor.selectionStart;
+        const end = editor.selectionEnd;
+        editor.setRangeText('    ', start, end, 'end');
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    };
+    window.addEventListener('keydown', handlePythonInterrupt, true);
+    editor.onscroll = () => { $('#gutter').scrollTop = editor.scrollTop; };
+    const terminalResizer = $('#terminalResizer');
+    terminalResizer.onpointerdown = event => {
+      event.preventDefault();
+      const startY = event.clientY;
+      const startHeight = $('.terminal').getBoundingClientRect().height;
+      terminalResizer.classList.add('dragging');
+      terminalResizer.setPointerCapture(event.pointerId);
+      terminalResizer.onpointermove = moveEvent => setTerminalHeight(startHeight + startY - moveEvent.clientY);
+      terminalResizer.onpointerup = terminalResizer.onpointercancel = endEvent => {
+        terminalResizer.classList.remove('dragging');
+        terminalResizer.releasePointerCapture(endEvent.pointerId);
+        terminalResizer.onpointermove = null;
+      };
+    };
+    terminalResizer.onkeydown = event => {
+      if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+      event.preventDefault();
+      const current = $('.terminal').getBoundingClientRect().height;
+      setTerminalHeight(current + (event.key === 'ArrowUp' ? 20 : -20));
+    };
+    terminalResizer.ondblclick = () => setTerminalHeight(210);
+    $('#clearTerminal').onclick = () => { $('#terminalOutput').textContent = ''; };
+    $('#openFolder').onclick = $('#explorerOpenFolder').onclick = () => $('#folderInput').click();
+    $('#uploadFiles').onclick = $('#welcomeUploadFiles').onclick = () => $('#filesInput').click();
+    $('#folderInput').onchange = event => { importFolder(event.target.files); event.target.value = ''; };
+    $('#filesInput').onchange = event => { addFiles(event.target.files); event.target.value = ''; };
+    $('#newFile').onclick = $('#welcomeNewFile').onclick = () => openEntryDialog('file');
+    $('#newFolder').onclick = () => openEntryDialog('folder');
+    $('#cancelEntry').onclick = () => entryDialog.close();
+    $('#entryForm').onsubmit = async event => {
+      event.preventDefault();
+      try {
+        const created = await api('/entries', jsonOptions({ path: $('#entryPath').value.trim(), kind: entryKind, member_name: session.name }));
+        entryDialog.close(); await loadProject(); await loadActivity(true);
+        if (created.kind === 'file') openFile(created.path);
+      } catch (error) { $('#entryMessage').textContent = error.message; }
+    };
+    $('#takeoverLock').onclick = async () => {
+      const tab = openTabs.get(activePath); if (!tab) return;
+      try { await api('/lock', jsonOptions({ action: 'takeover', member_id: memberId, member_name: session.name }), { path: tab.path }); tab.readOnly = false; tab.lock = null; displayActiveTab(); }
+      catch (error) { showToast(error.message); }
+    };
+    $('#reloadFile').onclick = async () => { $('#conflictDialog').close(); if (conflictPath) await reloadFile(conflictPath); conflictPath = null; };
+    $('#overwriteFile').onclick = async () => { const path = conflictPath; $('#conflictDialog').close(); conflictPath = null; if (path) await saveTab(path, true); };
+    $('#loadOlderActivity').onclick = () => { activityExpanded = true; loadActivity(false); };
+    $('#closeRoom').onclick = () => {
+      $('#closeRoomCode').value = '';
+      $('#confirmCloseRoom').disabled = true;
+      $('#closeRoomDialog').showModal();
+      $('#closeRoomCode').focus();
+    };
+    $('#cancelCloseRoom').onclick = () => $('#closeRoomDialog').close();
+    $('#closeRoomCode').oninput = () => {
+      $('#confirmCloseRoom').disabled = $('#closeRoomCode').value.trim().toUpperCase() !== session?.room;
+    };
+    $('#closeRoomForm').onsubmit = async event => {
+      event.preventDefault();
+      if ($('#closeRoomCode').value.trim().toUpperCase() !== session?.room) return;
+      const closing = session;
+      try {
+        await api('/project', { method: 'DELETE' });
+        $('#closeRoomDialog').close();
+        try {
+          const recent = JSON.parse(localStorage.getItem(recentKey));
+          if (recent?.room === closing.room) localStorage.removeItem(recentKey);
+        } catch {}
+        session = null; openTabs.clear(); activePath = null; project = { entries: [] };
+        $('#workspace').hidden = true; $('#dashboard').hidden = false; $('#recentWorkspace').hidden = true;
+        history.replaceState(null, '', '/'); showToast('Room permanently closed');
+      } catch (error) { showToast(error.message); }
+    };
+
+    function openRoomDialog(mode) {
+      roomMode = mode; const joining = mode === 'join';
       $('#dialogTitle').textContent = joining ? 'Join room' : 'Create room';
       $('#dialogCopy').textContent = joining ? 'Enter your name and the room code.' : 'Enter your name and a name for your room.';
       $('#codeLabel').hidden = $('#roomCodeInput').hidden = !joining;
-      $('#roomNameInput').hidden = !joining ? false : true;
-      $('label[for="roomNameInput"]').hidden = joining;
-      $('#roomCodeInput').required = joining;
-      $('#roomNameInput').required = !joining;
-      $('#dialogSubmit').textContent = joining ? 'Join room' : 'Create room';
-      dialog.showModal();
+      $('#roomNameInput').hidden = $('label[for="roomNameInput"]').hidden = joining;
+      $('#roomCodeInput').required = joining; $('#roomNameInput').required = !joining;
+      roomDialog.showModal();
     }
-
-    $('#createOpen').onclick = () => openDialog('create');
-    $('#joinOpen').onclick = () => openDialog('join');
-    $('#reopenRoom').onclick = () => {
-      try {
-        const recent = JSON.parse(localStorage.getItem(recentKey));
-        if (recent?.name && recent?.room) showEditor(recent.name, recent.room, recent.roomName);
-      } catch { /* Browser storage may be unavailable. */ }
-    };
-    $('#cancelDialog').onclick = () => dialog.close();
+    $('#createOpen').onclick = () => openRoomDialog('create');
+    $('#joinOpen').onclick = () => openRoomDialog('join');
+    $('#cancelDialog').onclick = () => roomDialog.close();
     $('#roomForm').onsubmit = event => {
-      event.preventDefault();
-      const name = $('#userNameInput').value.trim();
+      event.preventDefault(); const name = $('#userNameInput').value.trim();
       const roomName = $('#roomNameInput').value.trim();
-      const room = mode === 'join'
-        ? $('#roomCodeInput').value.trim().toUpperCase()
-        : Math.random().toString(36).slice(2, 10).toUpperCase();
-      if (!name || !room || (mode === 'create' && !roomName)) return;
-      dialog.close();
-      showEditor(name, room, mode === 'create' ? roomName : room);
+      const room = roomMode === 'join' ? $('#roomCodeInput').value.trim().toUpperCase() : Math.random().toString(36).slice(2, 10).toUpperCase();
+      if (!name || !room || (roomMode === 'create' && !roomName)) return;
+      roomDialog.close(); showEditor(name, room, roomMode === 'create' ? roomName : room, roomMode === 'create');
     };
-    $('#homeButton').onclick = () => {
-      session = null;
-      editor.disabled = true;
-      $('#runPython').disabled = true;
-      $('#workspace').hidden = true;
-      $('#dashboard').hidden = false;
-      history.replaceState(null, '', '/');
+    $('#reopenRoom').onclick = () => { try { const recent = JSON.parse(localStorage.getItem(recentKey)); if (recent?.room) showEditor(recent.name, recent.room, recent.roomName); } catch {} };
+    $('#homeButton').onclick = async () => {
+      for (const tab of openTabs.values()) if (tab.dirty) await saveTab(tab.path);
+      if ([...openTabs.values()].some(tab => tab.dirty)) return;
+      const current = session;
+      await Promise.all([...openTabs.values()].filter(tab => !tab.readOnly).map(tab =>
+        api('/lock', jsonOptions({ action: 'release', member_id: memberId, member_name: current.name }), { path: tab.path }).catch(() => {})
+      ));
+      session = null; openTabs.clear(); activePath = null;
+      $('#workspace').hidden = true; $('#dashboard').hidden = false; history.replaceState(null, '', '/');
     };
-    $('#copyCode').onclick = async () => {
+    setInterval(() => {
+      const tab = openTabs.get(activePath);
+      if (!session || !tab || tab.readOnly) return;
+      api('/lock', jsonOptions({ action: 'refresh', member_id: memberId, member_name: session.name }), { path: tab.path }).catch(async () => {
+        try { await api('/lock', jsonOptions({ action: 'acquire', member_id: memberId, member_name: session.name }), { path: tab.path }); }
+        catch (error) {
+          if (error.status === 409) { tab.readOnly = true; tab.lock = error.data.lock; if (activePath === tab.path) displayActiveTab(); }
+          else setStatus('error', 'Connection unavailable');
+        }
+      });
+    }, 10000);
+    setInterval(() => { if (session && !activityExpanded) loadActivity(true); }, 10000);
+    setInterval(async () => {
+      if (!session) return;
       try {
-        await navigator.clipboard.writeText($('#roomCode').textContent);
-        $('#toast').textContent = 'Room code copied';
-      } catch {
-        $('#toast').textContent = 'Room code: ' + $('#roomCode').textContent;
-      }
-      $('#toast').classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 2500);
-    };
-    editor.addEventListener('input', () => {
-      edited = true;
-      setStatus('warn', 'Saving…');
-      setLines();
-    });
-    editor.addEventListener('scroll', () => { $('#gutter').scrollTop = editor.scrollTop; });
+        await loadProject();
+        const tab = openTabs.get(activePath);
+        if (!tab || tab.dirty || tab.saving) return;
+        const file = await api('/file', { cache: 'no-store' }, { path: tab.path });
+        if (file.revision !== tab.revision) {
+          tab.content = file.content; tab.revision = file.revision;
+          displayActiveTab(); renderTabs();
+        }
+        if (file.lock && file.lock.member_id !== memberId) {
+          tab.readOnly = true; tab.lock = file.lock; displayActiveTab();
+        }
+      } catch { /* The status/heartbeat path reports connection failures. */ }
+    }, 2500);
+
     const params = new URLSearchParams(location.search);
-    if (params.get('name')?.trim() && params.get('room')?.trim()) {
-      showEditor(params.get('name').trim(), params.get('room').trim().toUpperCase(), params.get('roomName'));
-    }
-    renderRecent();
-    setLines();
+    try { setTerminalHeight(Number(localStorage.getItem('codesync-terminal-height')) || 210); } catch { setTerminalHeight(210); }
+    if (params.get('name')?.trim() && params.get('room')?.trim()) showEditor(params.get('name').trim(), params.get('room').trim().toUpperCase(), params.get('roomName'));
+    renderRecent(); setLines();
   </script>
 </body>
 
