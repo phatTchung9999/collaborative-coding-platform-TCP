@@ -1,6 +1,6 @@
 *.pdf
 *.txt
-
+skills/
 # Earlier socket demos
 /client.py
 /server.py
