@@ -11,3 +11,7 @@ skills/
 __pycache__/
 *.py[cod]
 .DS_Store
+
+# Local room closure state
+/closed_rooms.json
+/closed_rooms.tmp

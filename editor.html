@@ -75,21 +75,12 @@
     }
 
     .brand {
+      font-size: 24px;
       font-weight: 650;
       letter-spacing: .01em;
       display: flex;
       align-items: center;
       gap: 10px
-    }
-
-    .brand-mark {
-      width: 22px;
-      height: 22px;
-      border: 1px solid #777;
-      border-radius: 5px;
-      display: grid;
-      place-items: center;
-      font: 12px monospace
     }
 
     .top-actions,
@@ -172,8 +163,13 @@
       gap: 12px
     }
 
-    .recent-row strong { font-size: 14px }
-    .recent-row button { margin-left: auto }
+    .recent-row strong {
+      font-size: 14px
+    }
+
+    .recent-row button {
+      margin-left: auto
+    }
 
     .note {
       margin-top: 48px;
@@ -227,7 +223,23 @@
     .editor-panel {
       min-width: 0;
       display: grid;
-      grid-template-rows: 37px minmax(0, 1fr) 210px
+      grid-template-rows: 37px minmax(0, 1fr) 6px minmax(0, min(var(--terminal-height, 210px), 70%))
+    }
+
+    .terminal-divider {
+      background: var(--border);
+      cursor: ns-resize;
+      touch-action: none;
+    }
+
+    .terminal-divider:hover,
+    .terminal-divider:focus-visible,
+    body.resizing-terminal .terminal-divider { background: var(--green); }
+
+    body.resizing-terminal,
+    body.resizing-terminal * {
+      cursor: ns-resize !important;
+      user-select: none !important;
     }
 
     .filebar {
@@ -248,14 +260,17 @@
       padding: 0 10px
     }
 
-    .filebar button { margin-left: auto; padding: 4px 10px }
+    .filebar button {
+      margin-left: auto;
+      padding: 4px 10px
+    }
 
     .terminal {
       min-height: 0;
       border-top: 1px solid var(--border);
       background: #171717;
       display: grid;
-      grid-template-rows: 34px minmax(0, 1fr)
+      grid-template-rows: 34px minmax(0, 1fr) auto
     }
 
     .terminal-header {
@@ -268,7 +283,31 @@
       text-transform: uppercase
     }
 
-    .terminal-header button { padding: 2px 8px; font-size: 11px }
+    .terminal-header button {
+      padding: 2px 8px;
+      font-size: 11px
+    }
+
+    .terminal-command {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-top: 1px solid #292929;
+      background: #141414;
+      color: #898991;
+      font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .terminal-command input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: none;
+      background: transparent;
+      color: #b0b0b8;
+      font: inherit;
+    }
+    .terminal-command:focus-within { box-shadow: inset 2px 0 #62626b; }
 
     .terminal-output {
       margin: 0;
@@ -543,14 +582,51 @@
         padding: 0 14px
       }
     }
+
+    .editor-wrap {
+      position: relative;
+    }
+
+    .remote-cursors {
+      position: absolute;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 2;
+    }
+
+    .remote-caret {
+      position: absolute;
+      width: 2px;
+      background: var(--cursor-color);
+    }
+
+    .remote-label {
+      position: absolute;
+      bottom: 100%;
+      left: 0;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: var(--cursor-color);
+      color: #141414;
+      font: 11px/16px system-ui, sans-serif;
+      white-space: nowrap;
+    }
+
+    .cursor-mirror {
+      position: fixed;
+      left: -100000px;
+      top: 0;
+      visibility: hidden;
+      white-space: pre;
+      width: max-content;
+    }
   </style>
 </head>
 
 <body>
   <div class="app">
     <header class="topbar">
-      <div class="brand"><span class="brand-mark"></span>CodeSync <span style="color:var(--muted);font-weight:400">
-      <div class="top-actions"><span class="eyebrow">
+      <div class="brand">CodeSync</div>
     </header>
     <main id="dashboard" class="dashboard">
       <h1>Good to see you.</h1>
@@ -569,26 +645,39 @@
       </section>
       <section id="recentWorkspace" class="recent-workspace" hidden>
         <h2>Recent workspace</h2>
-        <div class="recent-row"><strong id="recentName"></strong><span id="recentCode" class="roomcode"></span><button id="reopenRoom">Open</button></div>
+        <div class="recent-row"><strong id="recentName"></strong><span id="recentCode" class="roomcode"></span><button
+            id="reopenRoom">Open</button></div>
       </section>
     </main>
     <main id="workspace" class="workspace" hidden>
       <div class="roombar">
         <div class="roommeta"><button id="homeButton" class="subtle" aria-label="Back to dashboard">←</button><span
             class="roomname">Shared workspace</span><span id="roomCode" class="roomcode">DEMO</span></div>
-        <div class="row"><span class="eyebrow">Python</span><button id="copyCode" class="subtle">Copy code</button>
+        <div class="row"><span class="eyebrow">Python</span><button id="copyCode" class="subtle">Copy code</button><button id="closeRoom" type="button">Close room</button>
         </div>
       </div>
       <div class="workarea">
         <section class="editor-panel">
-          <div class="filebar"><span>main.py</span><button id="runPython" type="button" disabled>Run Python</button></div>
+          <div class="filebar"><span>main.py</span><button id="runPython" type="button" disabled>Run Python</button>
+          </div>
           <div class="editor-wrap">
             <div id="gutter" class="gutter">1</div><textarea id="editor" class="editor" aria-label="Python code editor"
               spellcheck="false" autocapitalize="off" autocomplete="off" disabled></textarea>
           </div>
+          <div id="terminalDivider" class="terminal-divider" role="separator"
+            aria-label="Resize terminal" aria-orientation="horizontal" tabindex="0"
+            aria-valuemin="0" aria-valuemax="100" aria-valuenow="35"></div>
           <section class="terminal" aria-label="Python terminal">
-            <div class="terminal-header"><span>Terminal · local Python</span><button id="clearTerminal" type="button">Clear</button></div>
-            <pre id="terminalOutput" class="terminal-output" role="log" aria-live="polite">Run Python to see output here.</pre>
+            <div class="terminal-header">
+              <span>Terminal · local Python</span>
+              <button id="stopPython" type="button" disabled>Stop</button>
+            </div>
+            <pre id="terminalOutput" class="terminal-output" role="log"
+              aria-live="polite">Run Python to see output here.</pre>
+            <form id="terminalForm" class="terminal-command">
+              <label for="terminalInput">&gt;</label>
+              <input id="terminalInput" aria-label="Terminal command" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </form>
           </section>
         </section>
         <aside class="sidebar">
@@ -603,8 +692,7 @@
         </aside>
       </div>
       <footer class="statusbar"><span id="syncStatus" class="status-item"><i
-            class="dot"></i><span>Connecting</span></span><span class="status-item">Revision <b
-            id="revision">—</b></span><span class="spacer"></span><span>UTF-8</span><span>Python</span></footer>
+            class="dot"></i><span>Connecting</span></span><span class="spacer"></span><span>UTF-8</span><span>Python</span></footer>
     </main>
   </div>
   <script id="pythonWorker" type="text/plain">
@@ -639,10 +727,11 @@
   <dialog id="roomDialog">
     <form id="roomForm" class="modal">
       <h2 id="dialogTitle">Create room</h2>
-      <p id="dialogCopy">Enter your name to start collaborating.</p><label for="userNameInput">Your name</label><input id="userNameInput" maxlength="40" required autocomplete="nickname"><label
-        for="roomNameInput">Room name</label><input id="roomNameInput" placeholder="e.g. Lab exercise"
-        maxlength="40"><label id="codeLabel" for="roomCodeInput" hidden>Room code</label><input id="roomCodeInput"
-        placeholder="Enter room code" maxlength="32" hidden>
+      <p id="dialogCopy">Enter your name to start collaborating.</p><label for="userNameInput">Your name</label><input
+        id="userNameInput" maxlength="40" required autocomplete="nickname"><label for="roomNameInput">Room
+        name</label><input id="roomNameInput" placeholder="e.g. Lab exercise" maxlength="40"><label id="codeLabel"
+        for="roomCodeInput" hidden>Room code</label><input id="roomCodeInput" placeholder="Enter room code"
+        maxlength="32" hidden>
       <div id="modalMsg" class="modal-msg"></div>
       <div class="modal-actions"><button type="button" id="cancelDialog" class="subtle">Cancel</button><button
           type="submit" id="dialogSubmit">Open shared editor</button></div>
@@ -653,12 +742,70 @@
     const $ = selector => document.querySelector(selector);
     const editor = $('#editor');
     const dialog = $('#roomDialog');
-    const memberId = Date.now().toString(36) + Math.random().toString(36).slice(2);
+    const sessionKey = 'codesync-active-session';
+    let memberId = sessionStorage.getItem('codesync-member-id');
+    if (!memberId) {
+      memberId = Date.now().toString(36) + Math.random().toString(36).slice(2);
+      sessionStorage.setItem('codesync-member-id', memberId);
+    }
     let session = null;
     let mode = 'create';
     let edited = false;
     let toastTimer;
     let pythonWorker;
+    let pythonRunning = false;
+    let runtimeTimeout;
+    let remoteMembers = [];
+    let lastTyped = 0;
+    const cursorLayer = document.createElement('div');
+    cursorLayer.className = 'remote-cursors';
+    cursorLayer.setAttribute('aria-hidden', 'true');
+    $('.editor-wrap').append(cursorLayer);
+    const mirror = document.createElement('div');
+    mirror.className = 'cursor-mirror';
+    document.body.append(mirror);
+
+    function memberColor(id) {
+      let hash = 0;
+      for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+      return ['#7dd3a7', '#e9bd70', '#a5b4fc', '#f9a8d4', '#67e8f9'][Math.abs(hash % 5)];
+    }
+
+    function renderCursors() {
+      cursorLayer.replaceChildren();
+      if (!session || editor.disabled) return;
+      const style = getComputedStyle(editor);
+      mirror.style.font = style.font;
+      mirror.style.letterSpacing = style.letterSpacing;
+      mirror.style.tabSize = style.tabSize;
+      const lineHeight = parseFloat(style.lineHeight);
+      cursorLayer.style.left = editor.offsetLeft + 'px';
+      cursorLayer.style.top = editor.offsetTop + 'px';
+      cursorLayer.style.width = editor.clientWidth + 'px';
+      cursorLayer.style.height = editor.clientHeight + 'px';
+      for (const member of remoteMembers) {
+        if (member.id === memberId || member.cursor === null) continue;
+        const offset = Math.min(member.cursor, editor.value.length);
+        mirror.textContent = editor.value.slice(0, offset);
+        const marker = document.createElement('span');
+        marker.textContent = '\u200b';
+        mirror.append(marker);
+        const x = marker.offsetLeft + parseFloat(style.paddingLeft) - editor.scrollLeft;
+        const y = marker.offsetTop + parseFloat(style.paddingTop) - editor.scrollTop;
+        if (x < 0 || y < 0 || x >= editor.clientWidth || y >= editor.clientHeight) continue;
+        const caret = document.createElement('div');
+        caret.className = 'remote-caret';
+        caret.style.cssText = 'left:' + x + 'px;top:' + y + 'px;height:' + lineHeight + 'px';
+        caret.style.setProperty('--cursor-color', memberColor(member.id));
+        const label = document.createElement('span');
+        label.className = 'remote-label';
+        label.textContent = member.name + (member.typing ? ' · typing' : '');
+        if (y < 18) label.style.bottom = '0';
+        label.style.transform = x > editor.clientWidth - 160 ? 'translateX(-100%)' : '';
+        caret.append(label);
+        cursorLayer.append(caret);
+      }
+    }
     const recentKey = 'codesync-recent-workspace';
 
     function renderRecent() {
@@ -679,11 +826,16 @@
       $('#gutter').textContent = Array.from(
         { length: editor.value.split('\n').length }, (_, index) => index + 1
       ).join('\n');
+      renderCursors();
     }
 
     async function request(current, path, options = {}) {
       const response = await fetch(path + '?room=' + encodeURIComponent(current.room), options);
       if (session !== current) throw new Error('Session changed');
+      if (response.status === 410) {
+        leaveRoom(true);
+        throw new Error('Room is closed');
+      }
       if (!response.ok) throw new Error('HTTP ' + response.status);
       return response;
     }
@@ -704,7 +856,7 @@
         } else {
           const snapshot = await response.json();
           if (session !== current) return;
-          $('#revision').textContent = snapshot.revision;
+          $('.roomname').textContent = snapshot.roomName || current.room;
           if (!edited && editor.value !== snapshot.code) {
             const start = editor.selectionStart;
             const end = editor.selectionEnd;
@@ -713,13 +865,13 @@
             setLines();
           }
           editor.disabled = false;
-          $('#runPython').disabled = false;
+          $('#runPython').disabled = pythonRunning;
         }
         setStatus('good', edited ? 'Saving…' : 'Synchronized');
       } catch (error) {
         if (session === current) setStatus('error', 'Connection unavailable');
       } finally {
-        if (session === current) setTimeout(() => sync(current), 500);
+        if (session === current) setTimeout(() => sync(current), 150);
       }
     }
 
@@ -728,32 +880,44 @@
         const response = await request(current, '/members', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: memberId, name: current.name })
+          body: JSON.stringify({
+            id: memberId,
+            name: current.name,
+            cursor: document.activeElement === editor ? editor.selectionStart : null,
+            typing: document.activeElement === editor && Date.now() - lastTyped < 1000
+          })
         });
         const members = await response.json();
         if (session !== current) return;
+        remoteMembers = members;
+        renderCursors();
         $('#members').replaceChildren(...members.map(member => {
           const row = document.createElement('div');
           row.className = 'member-row';
           const indicator = document.createElement('span');
           indicator.className = 'member-active';
-          indicator.title = 'Active';
+          indicator.style.background = memberColor(member.id);
+          indicator.title = member.typing ? 'Typing' : 'Active';
           indicator.setAttribute('aria-label', 'Active');
           const label = document.createElement('span');
-          label.textContent = member.name + (member.id === memberId ? ' (you)' : '');
+          label.textContent = member.name + (member.id === memberId ? ' (you)' : '') + (member.typing ? ' · typing' : '');
           row.append(indicator, label);
           return row;
         }));
       } catch (error) {
-        if (session === current) $('#members').replaceChildren();
+        if (session === current) { remoteMembers = []; renderCursors(); $('#members').replaceChildren(); }
         console.error(error);
       } finally {
-        if (session === current) setTimeout(() => syncMembers(current), 2000);
+        if (session === current) setTimeout(() => syncMembers(current), 150);
       }
     }
 
     function showEditor(name, room, roomName) {
+      stopPython(false);
+      remoteMembers = [];
+      cursorLayer.replaceChildren();
       session = { name, room };
+      sessionStorage.setItem(sessionKey, JSON.stringify({ name, room, roomName }));
       try { localStorage.setItem(recentKey, JSON.stringify({ name, room, roomName })); } catch { /* Recent rooms need browser storage. */ }
       renderRecent();
       edited = false;
@@ -761,7 +925,6 @@
       editor.disabled = true;
       $('#runPython').disabled = true;
       $('#members').replaceChildren();
-      $('#revision').textContent = '—';
       $('#roomCode').textContent = room;
       $('#sideCode').textContent = room;
       $('.roomname').textContent = roomName || room;
@@ -780,41 +943,143 @@
       output.scrollTop = output.scrollHeight;
     }
 
-    $('#runPython').onclick = () => {
-      $('#terminalOutput').textContent = '';
-      $('#runPython').disabled = true;
-      if (!pythonWorker) {
-        const url = URL.createObjectURL(new Blob([$('#pythonWorker').textContent], { type: 'text/javascript' }));
-        const worker = new Worker(url, { type: 'module' });
-        pythonWorker = worker;
-        URL.revokeObjectURL(url);
-        const timeout = setTimeout(() => {
-          if (pythonWorker !== worker) return;
-          appendTerminal('Python runtime timed out. Try again or restart the server.\n');
-          worker.terminate();
-          pythonWorker = null;
-          $('#runPython').disabled = editor.disabled;
-        }, 20000);
-        worker.onmessage = ({ data }) => {
-          if (pythonWorker !== worker) return;
-          if (data.type === 'status') appendTerminal(data.text + '\n');
-          if (data.type === 'output') appendTerminal(data.text);
-          if (data.type === 'error' || data.type === 'load-error') appendTerminal(data.text + (data.type === 'error' ? '\n' : ''));
-          if (data.type === 'status' && data.text === 'Running…') clearTimeout(timeout);
-          if (data.type === 'done' || data.type === 'error' || data.type === 'load-error') $('#runPython').disabled = editor.disabled;
-          if (data.type === 'load-error') { clearTimeout(timeout); worker.terminate(); pythonWorker = null; }
-        };
-        worker.onerror = () => {
-          clearTimeout(timeout);
-          appendTerminal('Python runtime could not start. Try again or restart the server.\n');
-          worker.terminate();
-          pythonWorker = null;
-          $('#runPython').disabled = editor.disabled;
-        };
+    function updateRunControls() {
+      $('#runPython').disabled = pythonRunning || editor.disabled || !session;
+      $('#stopPython').disabled = !pythonRunning;
+    }
+
+    function stopPython(report = true) {
+      clearTimeout(runtimeTimeout);
+      if (pythonWorker) {
+        pythonWorker.onmessage = null;
+        pythonWorker.onerror = null;
+        pythonWorker.terminate();
+        pythonWorker = null;
       }
-      pythonWorker.postMessage({ code: editor.value, baseURL: location.origin + '/pyodide/' });
+      if (report && pythonRunning) appendTerminal('Execution stopped.\n');
+      pythonRunning = false;
+      updateRunControls();
+    }
+
+    $('#stopPython').onclick = () => stopPython();
+    const terminalDivider = $('#terminalDivider');
+    const editorPanel = $('.editor-panel');
+    let terminalDrag = null;
+
+    function resizeTerminal(height) {
+      const available = Math.max(0, editorPanel.clientHeight - 43);
+      const maximum = Math.max(0, Math.min(available - 80, editorPanel.clientHeight * 0.7));
+      const minimum = Math.min(100, maximum);
+      const clamped = Math.max(minimum, Math.min(height, maximum));
+      editorPanel.style.setProperty('--terminal-height', clamped + 'px');
+      terminalDivider.setAttribute('aria-valuenow', String(Math.round(
+        available ? clamped / available * 100 : 0
+      )));
+      renderCursors();
+    }
+
+    terminalDivider.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      terminalDivider.focus();
+      terminalDrag = {
+        pointerId: event.pointerId,
+        y: event.clientY,
+        height: $('.terminal').getBoundingClientRect().height
+      };
+      terminalDivider.setPointerCapture(event.pointerId);
+      document.body.classList.add('resizing-terminal');
+    });
+    terminalDivider.addEventListener('pointermove', event => {
+      if (terminalDrag?.pointerId !== event.pointerId) return;
+      resizeTerminal(terminalDrag.height + terminalDrag.y - event.clientY);
+    });
+    function finishTerminalDrag(event) {
+      if (terminalDrag?.pointerId !== event.pointerId) return;
+      terminalDrag = null;
+      document.body.classList.remove('resizing-terminal');
+    }
+    terminalDivider.addEventListener('pointerup', finishTerminalDrag);
+    terminalDivider.addEventListener('pointercancel', finishTerminalDrag);
+    terminalDivider.addEventListener('lostpointercapture', finishTerminalDrag);
+    terminalDivider.addEventListener('keydown', event => {
+      if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+      event.preventDefault();
+      resizeTerminal($('.terminal').getBoundingClientRect().height + (event.key === 'ArrowUp' ? 20 : -20));
+    });
+    new ResizeObserver(() => {
+      if (!$('#workspace').hidden) resizeTerminal($('.terminal').getBoundingClientRect().height);
+    }).observe(editorPanel);
+    document.addEventListener('keydown', event => {
+      if (!pythonRunning || !event.ctrlKey || event.key.toLowerCase() !== 'c') return;
+      const target = event.target;
+      const hasTextSelection = target === editor
+        ? editor.selectionStart !== editor.selectionEnd
+        : Boolean(window.getSelection()?.toString());
+      if (hasTextSelection) return;
+      event.preventDefault();
+      stopPython();
+    });
+
+    function runPython(code, clearOutput = true) {
+      if (pythonRunning || editor.disabled || !session) return;
+      if (clearOutput) $('#terminalOutput').textContent = '';
+      pythonRunning = true;
+      updateRunControls();
+      try {
+        if (!pythonWorker) {
+          const url = URL.createObjectURL(new Blob([$('#pythonWorker').textContent], { type: 'text/javascript' }));
+          try { pythonWorker = new Worker(url, { type: 'module' }); }
+          finally { URL.revokeObjectURL(url); }
+          const worker = pythonWorker;
+          runtimeTimeout = setTimeout(() => {
+            if (pythonWorker !== worker) return;
+            appendTerminal('Python runtime loading timed out. Try Run again.\n');
+            stopPython(false);
+          }, 30000);
+          worker.onmessage = ({ data }) => {
+            if (pythonWorker !== worker) return;
+            if (data.type === 'status') appendTerminal(data.text + '\n');
+            if (data.type === 'output') appendTerminal(data.text);
+            if (data.type === 'error' || data.type === 'load-error') appendTerminal(data.text + '\n');
+            if (data.type === 'status' && data.text === 'Running…') clearTimeout(runtimeTimeout);
+            if (data.type === 'done' || data.type === 'error') {
+              clearTimeout(runtimeTimeout);
+              pythonRunning = false;
+              updateRunControls();
+            }
+            if (data.type === 'load-error') stopPython(false);
+          };
+          worker.onerror = event => {
+            if (pythonWorker !== worker) return;
+            appendTerminal('Python worker failed: ' + (event.message || 'Unknown error') + '\n');
+            stopPython(false);
+          };
+        }
+        pythonWorker.postMessage({ code, baseURL: location.origin + '/pyodide/' });
+      } catch (error) {
+        appendTerminal(String(error) + '\n');
+        stopPython(false);
+      }
     };
-    $('#clearTerminal').onclick = () => { $('#terminalOutput').textContent = ''; };
+    $('#runPython').onclick = () => runPython(editor.value);
+    $('#terminalForm').onsubmit = event => {
+      event.preventDefault();
+      const input = $('#terminalInput');
+      const command = input.value.trim();
+      if (!command) return;
+      input.value = '';
+      if (command === 'clear') {
+        $('#terminalOutput').textContent = '';
+        return;
+      }
+      appendTerminal('> ' + command + '\n');
+      if (pythonRunning) {
+        appendTerminal('Python is running. Use Stop or Ctrl+C before entering another command.\n');
+      } else {
+        runPython(command, false);
+      }
+    };
 
     function openDialog(nextMode) {
       mode = nextMode;
@@ -839,7 +1104,7 @@
       } catch { /* Browser storage may be unavailable. */ }
     };
     $('#cancelDialog').onclick = () => dialog.close();
-    $('#roomForm').onsubmit = event => {
+    $('#roomForm').onsubmit = async event => {
       event.preventDefault();
       const name = $('#userNameInput').value.trim();
       const roomName = $('#roomNameInput').value.trim();
@@ -847,16 +1112,75 @@
         ? $('#roomCodeInput').value.trim().toUpperCase()
         : Math.random().toString(36).slice(2, 10).toUpperCase();
       if (!name || !room || (mode === 'create' && !roomName)) return;
-      dialog.close();
-      showEditor(name, room, mode === 'create' ? roomName : room);
+      $('#dialogSubmit').disabled = true;
+      try {
+        if (mode === 'create') {
+          const response = await fetch('/room?room=' + encodeURIComponent(room), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ roomName })
+          });
+          if (!response.ok) throw new Error('Could not create room');
+        } else {
+          const response = await fetch('/code?room=' + encodeURIComponent(room));
+          if (response.status === 410) throw new Error('This room is permanently closed.');
+          if (!response.ok) throw new Error('Could not join room');
+        }
+        dialog.close();
+        showEditor(name, room, mode === 'create' ? roomName : room);
+      } catch (error) {
+        $('#modalMsg').textContent = error.message;
+      } finally {
+        $('#dialogSubmit').disabled = false;
+      }
     };
-    $('#homeButton').onclick = () => {
+    function leaveRoom(closed = false) {
+      const previous = session;
       session = null;
+      sessionStorage.removeItem(sessionKey);
+      stopPython(false);
+      remoteMembers = [];
+      cursorLayer.replaceChildren();
       editor.disabled = true;
-      $('#runPython').disabled = true;
+      updateRunControls();
       $('#workspace').hidden = true;
       $('#dashboard').hidden = false;
       history.replaceState(null, '', '/');
+      if (previous) {
+        // Remove this browser's presence immediately on an intentional exit.
+        fetch('/members?room=' + encodeURIComponent(previous.room), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: memberId, name: '' }),
+          keepalive: true
+        }).catch(() => {});
+      }
+      if (closed) {
+        try {
+          const recent = JSON.parse(localStorage.getItem(recentKey));
+          if (recent?.room === previous?.room) localStorage.removeItem(recentKey);
+        } catch {}
+        $('#recentWorkspace').hidden = true;
+        $('#toast').textContent = 'Room permanently closed.';
+        $('#toast').classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 3500);
+      }
+    }
+
+    $('#homeButton').onclick = () => leaveRoom();
+    $('#closeRoom').onclick = async () => {
+      const current = session;
+      if (!current || !confirm('Permanently close this room for everyone? The shared code will be removed.')) return;
+      $('#closeRoom').disabled = true;
+      try {
+        await request(current, '/room/close', { method: 'POST' });
+        if (session === current) leaveRoom(true);
+      } catch (error) {
+        if (session === current) setStatus('error', 'Could not close room. Try again.');
+      } finally {
+        $('#closeRoom').disabled = false;
+      }
     };
     $('#copyCode').onclick = async () => {
       try {
@@ -870,13 +1194,45 @@
       toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 2500);
     };
     editor.addEventListener('input', () => {
+      lastTyped = Date.now();
       edited = true;
       setStatus('warn', 'Saving…');
       setLines();
     });
-    editor.addEventListener('scroll', () => { $('#gutter').scrollTop = editor.scrollTop; });
+    editor.addEventListener('scroll', () => {
+      $('#gutter').scrollTop = editor.scrollTop;
+      renderCursors();
+    });
+    window.addEventListener('resize', renderCursors);
+    editor.addEventListener('keydown', event => {
+      if (event.key !== 'Tab') return;
+      event.preventDefault();
+      const start = editor.selectionStart;
+      const end = editor.selectionEnd;
+      if (event.shiftKey || editor.value.slice(start, end).includes('\n')) {
+        const lineStart = start === 0 ? 0 : editor.value.lastIndexOf('\n', start - 1) + 1;
+        const block = editor.value.slice(lineStart, end);
+        const lines = block.split('\n');
+        let firstDelta = 0;
+        const replacement = lines.map((line, index) => {
+          const spaces = event.shiftKey ? (line.match(/^ {1,4}/)?.[0].length || 0) : 0;
+          const delta = event.shiftKey ? -spaces : 4;
+          if (index === 0) firstDelta = delta;
+          return event.shiftKey ? line.slice(spaces) : '    ' + line;
+        }).join('\n');
+        editor.setRangeText(replacement, lineStart, end, 'preserve');
+        editor.setSelectionRange(Math.max(lineStart, start + firstDelta), end + replacement.length - block.length);
+      } else {
+        editor.setRangeText('    ', start, end, 'end');
+      }
+      editor.dispatchEvent(new Event('input'));
+    });
     const params = new URLSearchParams(location.search);
-    if (params.get('name')?.trim() && params.get('room')?.trim()) {
+    let savedSession;
+    try { savedSession = JSON.parse(sessionStorage.getItem(sessionKey)); } catch {}
+    if (savedSession?.name && savedSession?.room) {
+      showEditor(savedSession.name, savedSession.room, savedSession.roomName);
+    } else if (params.get('name')?.trim() && params.get('room')?.trim()) {
       showEditor(params.get('name').trim(), params.get('room').trim().toUpperCase(), params.get('roomName'));
     }
     renderRecent();
