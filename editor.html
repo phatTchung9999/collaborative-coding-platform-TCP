@@ -75,21 +75,12 @@
     }
 
     .brand {
+      font-size: 24px;
       font-weight: 650;
       letter-spacing: .01em;
       display: flex;
       align-items: center;
       gap: 10px
-    }
-
-    .brand-mark {
-      width: 22px;
-      height: 22px;
-      border: 1px solid #777;
-      border-radius: 5px;
-      display: grid;
-      place-items: center;
-      font: 12px monospace
     }
 
     .top-actions,
@@ -172,8 +163,13 @@
       gap: 12px
     }
 
-    .recent-row strong { font-size: 14px }
-    .recent-row button { margin-left: auto }
+    .recent-row strong {
+      font-size: 14px
+    }
+
+    .recent-row button {
+      margin-left: auto
+    }
 
     .note {
       margin-top: 48px;
@@ -238,7 +234,23 @@
 
     .editor-panel { min-width: 0; min-height: 0; overflow: hidden;
       display: grid;
-      grid-template-rows: 37px minmax(0, 1fr) 210px
+      grid-template-rows: 37px minmax(0, 1fr) 6px minmax(0, min(var(--terminal-height, 210px), 70%))
+    }
+
+    .terminal-divider {
+      background: var(--border);
+      cursor: ns-resize;
+      touch-action: none;
+    }
+
+    .terminal-divider:hover,
+    .terminal-divider:focus-visible,
+    body.resizing-terminal .terminal-divider { background: var(--green); }
+
+    body.resizing-terminal,
+    body.resizing-terminal * {
+      cursor: ns-resize !important;
+      user-select: none !important;
     }
 
     .filebar {
@@ -259,14 +271,17 @@
       padding: 0 10px
     }
 
-    .filebar button { margin-left: auto; padding: 4px 10px }
+    .filebar button {
+      margin-left: auto;
+      padding: 4px 10px
+    }
 
     .terminal {
       min-height: 0;
       border-top: 1px solid var(--border);
       background: var(--surface);
       display: grid;
-      grid-template-rows: 34px minmax(0, 1fr)
+      grid-template-rows: 34px minmax(0, 1fr) auto
     }
 
     .terminal-header {
@@ -279,7 +294,31 @@
       text-transform: uppercase
     }
 
-    .terminal-header button { padding: 2px 8px; font-size: 11px }
+    .terminal-header button {
+      padding: 2px 8px;
+      font-size: 11px
+    }
+
+    .terminal-command {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-top: 1px solid #292929;
+      background: #141414;
+      color: #898991;
+      font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .terminal-command input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: none;
+      background: transparent;
+      color: #b0b0b8;
+      font: inherit;
+    }
+    .terminal-command:focus-within { box-shadow: inset 2px 0 #62626b; }
 
     .terminal-output {
       min-height: 0;
@@ -605,14 +644,51 @@
         padding: 0 14px
       }
     }
+
+    .editor-wrap {
+      position: relative;
+    }
+
+    .remote-cursors {
+      position: absolute;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 2;
+    }
+
+    .remote-caret {
+      position: absolute;
+      width: 2px;
+      background: var(--cursor-color);
+    }
+
+    .remote-label {
+      position: absolute;
+      bottom: 100%;
+      left: 0;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: var(--cursor-color);
+      color: #141414;
+      font: 11px/16px system-ui, sans-serif;
+      white-space: nowrap;
+    }
+
+    .cursor-mirror {
+      position: fixed;
+      left: -100000px;
+      top: 0;
+      visibility: hidden;
+      white-space: pre;
+      width: max-content;
+    }
   </style>
 </head>
 
 <body>
   <div class="app">
     <header class="topbar">
-      <div class="brand"><span class="brand-mark"></span>CodeSync <span style="color:var(--muted);font-weight:400">
-      <div class="top-actions"><span class="eyebrow">
+      <div class="brand">CodeSync</div>
     </header>
     <main id="dashboard" class="dashboard">
       <h1>Good to see you.</h1>
@@ -631,7 +707,8 @@
       </section>
       <section id="recentWorkspace" class="recent-workspace" hidden>
         <h2>Recent workspace</h2>
-        <div class="recent-row"><strong id="recentName"></strong><span id="recentCode" class="roomcode"></span><button id="reopenRoom">Open</button></div>
+        <div class="recent-row"><strong id="recentName"></strong><span id="recentCode" class="roomcode"></span><button
+            id="reopenRoom">Open</button></div>
       </section>
     </main>
     <main id="workspace" class="workspace" hidden>
@@ -672,8 +749,16 @@
           </div>
           <div id="terminalResizer" class="terminal-resizer" role="separator" aria-label="Resize terminal" aria-orientation="horizontal" tabindex="0"></div>
           <section class="terminal" aria-label="Python terminal">
-            <div class="terminal-header"><span>Terminal · local Python</span><button id="clearTerminal" type="button">Clear</button></div>
-            <pre id="terminalOutput" class="terminal-output" role="log" aria-live="polite">Run Python to see output here.</pre>
+            <div class="terminal-header">
+              <span>Terminal · local Python</span>
+              <button id="stopPython" type="button" disabled>Stop</button>
+            </div>
+            <pre id="terminalOutput" class="terminal-output" role="log"
+              aria-live="polite">Run Python to see output here.</pre>
+            <form id="terminalForm" class="terminal-command">
+              <label for="terminalInput">&gt;</label>
+              <input id="terminalInput" aria-label="Terminal command" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </form>
           </section>
         </section>
         <aside class="sidebar">
@@ -694,8 +779,7 @@
         </aside>
       </div>
       <footer class="statusbar"><span id="syncStatus" class="status-item"><i
-            class="dot"></i><span>Connecting</span></span><span class="status-item">Revision <b
-            id="revision">—</b></span><span class="spacer"></span><span>UTF-8</span><span>Python</span></footer>
+            class="dot"></i><span>Connecting</span></span><span class="spacer"></span><span>UTF-8</span><span>Python</span></footer>
     </main>
   </div>
   <script id="pythonWorker" type="text/plain">
@@ -730,10 +814,11 @@
   <dialog id="roomDialog">
     <form id="roomForm" class="modal">
       <h2 id="dialogTitle">Create room</h2>
-      <p id="dialogCopy">Enter your name to start collaborating.</p><label for="userNameInput">Your name</label><input id="userNameInput" maxlength="40" required autocomplete="nickname"><label
-        for="roomNameInput">Room name</label><input id="roomNameInput" placeholder="e.g. Lab exercise"
-        maxlength="40"><label id="codeLabel" for="roomCodeInput" hidden>Room code</label><input id="roomCodeInput"
-        placeholder="Enter room code" maxlength="32" hidden>
+      <p id="dialogCopy">Enter your name to start collaborating.</p><label for="userNameInput">Your name</label><input
+        id="userNameInput" maxlength="40" required autocomplete="nickname"><label for="roomNameInput">Room
+        name</label><input id="roomNameInput" placeholder="e.g. Lab exercise" maxlength="40"><label id="codeLabel"
+        for="roomCodeInput" hidden>Room code</label><input id="roomCodeInput" placeholder="Enter room code"
+        maxlength="32" hidden>
       <div id="modalMsg" class="modal-msg"></div>
       <div class="modal-actions"><button type="button" id="cancelDialog" class="subtle">Cancel</button><button
           type="submit" id="dialogSubmit">Open shared editor</button></div>
@@ -1155,7 +1240,6 @@
         };
         pythonWorker.onerror = () => { appendTerminal('Python runtime could not start.\n'); pythonWorker = null; pythonRunning = false; $('#stopPython').hidden = true; displayActiveTab(); };
       }
-      pythonWorker.postMessage({ code: editor.value, baseURL: location.origin + '/pyodide/' });
     };
     $('#stopPython').onclick = stopPython;
 

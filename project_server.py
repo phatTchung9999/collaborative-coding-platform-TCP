@@ -37,7 +37,9 @@ PYODIDE_ASSETS = {
     "python_stdlib.zip": "application/zip",
     "pyodide-lock.json": "application/json",
 }
-document_lock = threading.Lock()
+ROOM_STATE_PATH = Path(__file__).with_name("closed_rooms.json")
+closed_rooms = set(json.loads(ROOM_STATE_PATH.read_text())) if ROOM_STATE_PATH.exists() else set()
+document_lock = threading.RLock()
 documents = {}
 members = {}
 members_lock = threading.Lock()
@@ -242,7 +244,8 @@ def handle_client(connection, address):
                     respond(connection, HTTPStatus.OK, (PYODIDE_PATH / asset).read_bytes(), PYODIDE_ASSETS[asset])
                 else:
                     respond(connection, HTTPStatus.NOT_FOUND, "Not found")
-            elif method == "GET" and target == "/code":
+            elif target in ("/code", "/members", "/room", "/room/close"):
+                # Serialize closure with edits and presence so closed rooms stay closed.
                 with document_lock:
                     snapshot = json.dumps(documents.get(room, {"code": "", "revision": 0}))
                 respond(connection, HTTPStatus.OK, snapshot, "application/json")
@@ -258,6 +261,39 @@ def handle_client(connection, address):
             print(f"Connection with {address}: {error}")
 
 
+def close_room(connection, room):
+    """Persist closure before clearing this room's in-memory state."""
+    updated = closed_rooms | {room}
+    temporary = ROOM_STATE_PATH.with_suffix(".tmp")
+    try:
+        temporary.write_text(json.dumps(sorted(updated)))
+        temporary.replace(ROOM_STATE_PATH)
+    except OSError:
+        respond(connection, HTTPStatus.INTERNAL_SERVER_ERROR, "Could not close room. Try again.")
+        return
+    closed_rooms.add(room)
+    documents.pop(room, None)
+    with members_lock:
+        for key in list(members):
+            if key[0] == room:
+                del members[key]
+    respond(connection, HTTPStatus.OK, "Room closed")
+
+
+def set_room_name(connection, body, room):
+    try:
+        payload = json.loads(body)
+        name = payload.get("roomName") if isinstance(payload, dict) else None
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 40:
+            raise ValueError("Invalid room name")
+    except ValueError:
+        respond(connection, HTTPStatus.BAD_REQUEST, "Invalid room name")
+        return
+    document = documents.setdefault(room, {"code": "", "revision": 0})
+    document.setdefault("roomName", name.strip())
+    respond(connection, HTTPStatus.OK, json.dumps(document), "application/json")
+
+
 def update_members(connection, body, room="default"):
     """Refresh a browser's presence and return members seen recently."""
     try:
@@ -269,18 +305,24 @@ def update_members(connection, body, room="default"):
             raise ValueError("Invalid member ID")
         if not isinstance(name, str) or len(name) > 40:
             raise ValueError("Invalid member name")
+        cursor = member.get("cursor")
+        if cursor is not None and (type(cursor) is not int or not 0 <= cursor <= MAX_BODY_BYTES):
+            raise ValueError("Invalid cursor")
+        typing = member.get("typing", False)
+        if type(typing) is not bool:
+            raise ValueError("Invalid typing state")
     except ValueError:
         respond(connection, HTTPStatus.BAD_REQUEST, "Invalid member information")
         return
 
     now = time.monotonic()
     with members_lock:
-        members[(room, member_id)] = {"name": name.strip(), "seen": now}
+        members[(room, member_id)] = {"name": name.strip(), "seen": now, "cursor": cursor, "typing": typing}
         expired = [key for key, value in members.items() if now - value["seen"] > 10]
         for key in expired:
             del members[key]
         snapshot = [
-            {"id": key[1], "name": value["name"]}
+            {"id": key[1], "name": value["name"], "cursor": value["cursor"], "typing": value["typing"]}
             for key, value in members.items() if key[0] == room and value["name"]
         ]
     respond(connection, HTTPStatus.OK, json.dumps(snapshot), "application/json")
