@@ -17,6 +17,8 @@ from http import HTTPStatus
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from workspace_store import ConflictError, LockedError, NotFoundError, ValidationError, WorkspaceStore
+
 HOST = "0.0.0.0"       # Listen on all available network interfaces
 PORT = 9999     # All clients must use the same port
 
@@ -25,6 +27,7 @@ MAX_HEADER_BYTES = 16 * 1024
 MAX_BODY_BYTES = 1024 * 1024
 REQUEST_TIMEOUT_SECONDS = 5
 EDITOR_PATH = Path(__file__).with_name("editor.html")
+WORKSPACE_DB_PATH = Path(__file__).with_name("codesync.db")
 PYODIDE_PATH = Path(__file__).with_name("pyodide")
 PYODIDE_ASSETS = {
     "pyodide.js": "text/javascript; charset=utf-8",
@@ -40,6 +43,7 @@ document_lock = threading.RLock()
 documents = {}
 members = {}
 members_lock = threading.Lock()
+workspace_store = WorkspaceStore(WORKSPACE_DB_PATH)
 
 
 def read_request(connection):
@@ -110,6 +114,103 @@ def respond(connection, status, body, content_type="text/plain; charset=utf-8"):
     connection.sendall(headers.encode("ascii") + body)
 
 
+def respond_json(connection, status, value):
+    respond(connection, status, json.dumps(value), "application/json")
+
+
+def read_json(body):
+    try:
+        value = json.loads(body)
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ValidationError("Invalid JSON") from error
+    if not isinstance(value, dict):
+        raise ValidationError("Expected a JSON object")
+    return value
+
+
+def handle_workspace_request(connection, method, target, query, body, room):
+    path = query.get("path", [None])[0]
+    try:
+        if method == "GET" and target == "/project":
+            respond_json(connection, HTTPStatus.OK, workspace_store.project(room))
+        elif method == "DELETE" and target == "/project":
+            deleted = workspace_store.delete_room(room)
+            with document_lock:
+                documents.pop(room, None)
+            with members_lock:
+                members.pop(room, None)
+            respond_json(connection, HTTPStatus.OK, {"deleted": deleted})
+        elif method == "POST" and target == "/project":
+            update = read_json(body)
+            project = workspace_store.create_room(
+                room,
+                update.get("room_name"),
+                update.get("member_name") or "Unknown",
+            )
+            respond_json(connection, HTTPStatus.CREATED, project)
+        elif method == "POST" and target == "/project/import":
+            update = read_json(body)
+            project = workspace_store.import_entries(
+                room,
+                update.get("room_name") or room,
+                update.get("member_name") or "Unknown",
+                update.get("entries"),
+            )
+            respond_json(connection, HTTPStatus.CREATED, project)
+        elif method == "POST" and target == "/entries":
+            update = read_json(body)
+            entry = workspace_store.create_entry(
+                room,
+                update.get("path"),
+                update.get("kind"),
+                update.get("member_name") or "Unknown",
+            )
+            respond_json(connection, HTTPStatus.CREATED, entry)
+        elif method == "GET" and target == "/file":
+            respond_json(connection, HTTPStatus.OK, workspace_store.get_file(room, path))
+        elif method == "POST" and target == "/file":
+            update = read_json(body)
+            saved = workspace_store.save_file(
+                room,
+                path,
+                update.get("content"),
+                update.get("revision"),
+                update.get("member_id"),
+                update.get("member_name") or "Unknown",
+                update.get("force", False),
+            )
+            respond_json(connection, HTTPStatus.OK, saved)
+        elif method == "POST" and target == "/lock":
+            update = read_json(body)
+            lock = workspace_store.update_lock(
+                room,
+                path,
+                update.get("action"),
+                update.get("member_id"),
+                update.get("member_name") or "Unknown",
+            )
+            respond_json(connection, HTTPStatus.OK, lock)
+        elif method == "GET" and target == "/activity":
+            before = query.get("before", [None])[0]
+            limit = query.get("limit", [20])[0]
+            respond_json(connection, HTTPStatus.OK, workspace_store.activity(room, before, limit))
+        else:
+            return False
+    except ValidationError as error:
+        status = HTTPStatus.REQUEST_ENTITY_TOO_LARGE if str(error) in ("Too many files", "Project is too large") else HTTPStatus.BAD_REQUEST
+        respond_json(connection, status, {"error": str(error)})
+    except NotFoundError as error:
+        respond_json(connection, HTTPStatus.NOT_FOUND, {"error": str(error)})
+    except LockedError as error:
+        respond_json(connection, HTTPStatus.CONFLICT, {"error": str(error), "lock": error.lock})
+    except ConflictError as error:
+        payload = {"error": str(error)}
+        if error.current_revision is not None:
+            payload["current_revision"] = error.current_revision
+        respond_json(connection, HTTPStatus.CONFLICT, payload)
+    return True
+
+
 def handle_client(connection, address):
     """Handle one HTTP request in this client's worker thread."""
     with connection:
@@ -133,7 +234,8 @@ def handle_client(connection, address):
             method, target, body = request
             url = urlsplit(target)
             target = url.path
-            room = parse_qs(url.query).get("room", ["default"])[0].strip() or "default"
+            query = parse_qs(url.query)
+            room = query.get("room", ["default"])[0].strip() or "default"
             if method == "GET" and target in ("/", "/platform"):
                 respond(connection, HTTPStatus.OK, EDITOR_PATH.read_bytes(), "text/html; charset=utf-8")
             elif method == "GET" and target.startswith("/pyodide/"):
@@ -145,21 +247,14 @@ def handle_client(connection, address):
             elif target in ("/code", "/members", "/room", "/room/close"):
                 # Serialize closure with edits and presence so closed rooms stay closed.
                 with document_lock:
-                    if room in closed_rooms:
-                        respond(connection, HTTPStatus.GONE, "Room is permanently closed")
-                    elif method == "POST" and target == "/room/close":
-                        close_room(connection, room)
-                    elif method == "POST" and target == "/room":
-                        set_room_name(connection, body, room)
-                    elif method == "GET" and target == "/code":
-                        snapshot = documents.get(room, {"code": "", "revision": 0, "roomName": room})
-                        respond(connection, HTTPStatus.OK, json.dumps(snapshot), "application/json")
-                    elif method == "POST" and target == "/members":
-                        update_members(connection, body, room)
-                    elif method == "POST" and target == "/code":
-                        save_document(connection, body, room)
-                    else:
-                        respond(connection, HTTPStatus.NOT_FOUND, "Not found")
+                    snapshot = json.dumps(documents.get(room, {"code": "", "revision": 0}))
+                respond(connection, HTTPStatus.OK, snapshot, "application/json")
+            elif method == "POST" and target == "/members":
+                update_members(connection, body, room)
+            elif method == "POST" and target == "/code":
+                save_document(connection, body, room)
+            elif handle_workspace_request(connection, method, target, query, body, room):
+                pass
             else:
                 respond(connection, HTTPStatus.NOT_FOUND, "Not found")
         except OSError as error:

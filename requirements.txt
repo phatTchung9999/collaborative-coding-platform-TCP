@@ -1,1 +1,4 @@
-# This project uses only the Python standard library.
+altgraph @ file:///AppleInternal/Library/BuildRoots/4~CbIjugCJ8Tv9EmFt0-CKSEZMy8yu00r1JtaUzOA/Library/Caches/com.apple.xbs/TemporaryDirectory.iWzPQc/Sources/python3/altgraph-0.17.2-py2.py3-none-any.whl
+future @ file:///AppleInternal/Library/BuildRoots/4~CbIjugCJ8Tv9EmFt0-CKSEZMy8yu00r1JtaUzOA/Library/Caches/com.apple.xbs/TemporaryDirectory.iWzPQc/Sources/python3/future-0.18.2-py3-none-any.whl
+macholib @ file:///AppleInternal/Library/BuildRoots/4~CbIjugCJ8Tv9EmFt0-CKSEZMy8yu00r1JtaUzOA/Library/Caches/com.apple.xbs/TemporaryDirectory.iWzPQc/Sources/python3/macholib-1.15.2-py2.py3-none-any.whl
+six @ file:///AppleInternal/Library/BuildRoots/4~CbIjugCJ8Tv9EmFt0-CKSEZMy8yu00r1JtaUzOA/Library/Caches/com.apple.xbs/TemporaryDirectory.iWzPQc/Sources/python3/six-1.15.0-py2.py3-none-any.whl
