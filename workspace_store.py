@@ -234,6 +234,39 @@ class WorkspaceStore:
             self._record_activity(connection, room, member_name, f"created {kind}", path, now)
         return {"path": path, "kind": kind, "revision": initial_revision if kind == "file" else 0}
 
+    def delete_file(self, room, path, member_name):
+        path = validate_path(path)
+        room = room.strip().upper()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            deleted = connection.execute(
+                "DELETE FROM entries WHERE room = ? AND path = ? AND kind = 'file'",
+                (room, path),
+            ).rowcount
+            if not deleted:
+                raise NotFoundError("File not found")
+            self._record_activity(connection, room, member_name, "deleted file", path)
+        return {"deleted": path}
+
+    def delete_folder(self, room, path, member_name):
+        path = validate_path(path)
+        room = room.strip().upper()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            folder = connection.execute(
+                "SELECT kind FROM entries WHERE room = ? AND path = ?", (room, path)
+            ).fetchone()
+            if not folder or folder["kind"] != "folder":
+                raise NotFoundError("Folder not found")
+            # Compare a literal prefix so names containing SQL wildcards are safe.
+            prefix = path + "/"
+            connection.execute(
+                "DELETE FROM entries WHERE room = ? AND (path = ? OR substr(path, 1, ?) = ?)",
+                (room, path, len(prefix), prefix),
+            )
+            self._record_activity(connection, room, member_name, "deleted folder", path)
+        return {"deleted": path}
+
     def get_file(self, room, path, now=None):
         path = validate_path(path)
         now = time.time() if now is None else now

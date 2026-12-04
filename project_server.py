@@ -37,8 +37,6 @@ PYODIDE_ASSETS = {
     "python_stdlib.zip": "application/zip",
     "pyodide-lock.json": "application/json",
 }
-ROOM_STATE_PATH = Path(__file__).with_name("closed_rooms.json")
-closed_rooms = set(json.loads(ROOM_STATE_PATH.read_text())) if ROOM_STATE_PATH.exists() else set()
 document_lock = threading.RLock()
 documents = {}
 members = {}
@@ -138,7 +136,9 @@ def handle_workspace_request(connection, method, target, query, body, room):
             with document_lock:
                 documents.pop(room, None)
             with members_lock:
-                members.pop(room, None)
+                for key in list(members):
+                    if key[0] == room:
+                        del members[key]
             respond_json(connection, HTTPStatus.OK, {"deleted": deleted})
         elif method == "POST" and target == "/project":
             update = read_json(body)
@@ -166,6 +166,14 @@ def handle_workspace_request(connection, method, target, query, body, room):
                 update.get("member_name") or "Unknown",
             )
             respond_json(connection, HTTPStatus.CREATED, entry)
+        elif method == "DELETE" and target == "/folder":
+            update = read_json(body)
+            deleted = workspace_store.delete_folder(room, path, update.get("member_name") or "Unknown")
+            respond_json(connection, HTTPStatus.OK, deleted)
+        elif method == "DELETE" and target == "/file":
+            update = read_json(body)
+            deleted = workspace_store.delete_file(room, path, update.get("member_name") or "Unknown")
+            respond_json(connection, HTTPStatus.OK, deleted)
         elif method == "GET" and target == "/file":
             respond_json(connection, HTTPStatus.OK, workspace_store.get_file(room, path))
         elif method == "POST" and target == "/file":
@@ -244,8 +252,7 @@ def handle_client(connection, address):
                     respond(connection, HTTPStatus.OK, (PYODIDE_PATH / asset).read_bytes(), PYODIDE_ASSETS[asset])
                 else:
                     respond(connection, HTTPStatus.NOT_FOUND, "Not found")
-            elif target in ("/code", "/members", "/room", "/room/close"):
-                # Serialize closure with edits and presence so closed rooms stay closed.
+            elif method == "GET" and target == "/code":
                 with document_lock:
                     snapshot = json.dumps(documents.get(room, {"code": "", "revision": 0}))
                 respond(connection, HTTPStatus.OK, snapshot, "application/json")
@@ -259,25 +266,6 @@ def handle_client(connection, address):
                 respond(connection, HTTPStatus.NOT_FOUND, "Not found")
         except OSError as error:
             print(f"Connection with {address}: {error}")
-
-
-def close_room(connection, room):
-    """Persist closure before clearing this room's in-memory state."""
-    updated = closed_rooms | {room}
-    temporary = ROOM_STATE_PATH.with_suffix(".tmp")
-    try:
-        temporary.write_text(json.dumps(sorted(updated)))
-        temporary.replace(ROOM_STATE_PATH)
-    except OSError:
-        respond(connection, HTTPStatus.INTERNAL_SERVER_ERROR, "Could not close room. Try again.")
-        return
-    closed_rooms.add(room)
-    documents.pop(room, None)
-    with members_lock:
-        for key in list(members):
-            if key[0] == room:
-                del members[key]
-    respond(connection, HTTPStatus.OK, "Room closed")
 
 
 def set_room_name(connection, body, room):

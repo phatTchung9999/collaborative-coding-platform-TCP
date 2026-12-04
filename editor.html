@@ -184,22 +184,49 @@
     .workspace {
       height: calc(100dvh - 56px);
       display: grid;
-      grid-template-rows: 48px minmax(0, 1fr) 32px
+      grid-template-rows: minmax(0, 1fr) 32px
     }
 
-    .roombar {
+    .room-menu { position: relative; margin-left: auto; }
+    .room-menu summary {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      padding: 0 16px;
-      border-bottom: 1px solid var(--border)
+      justify-content: center;
+      gap: 4px;
+      width: 36px;
+      height: 36px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0;
+      border: 1px solid #393939;
+      border-radius: 8px;
+      background: #202020;
+      color: #b8b8c0;
+      list-style: none;
+      transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
     }
-
-    .roommeta {
-      display: flex;
-      align-items: center;
-      gap: 12px
+    .menu-dot { width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
+    .room-menu summary::-webkit-details-marker { display: none; }
+    .room-menu summary:hover, .room-menu[open] summary {
+      background: #2b2b2b;
+      border-color: #555;
+      color: #fff;
     }
+    .room-menu summary:focus-visible { outline: 2px solid #a1a1aa; outline-offset: 3px; }
+    .room-menu-items {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      z-index: 10;
+      width: min(230px, calc(100vw - 32px));
+      padding: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 12px 32px #0008;
+    }
+    .room-menu-items button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 10px 12px; font-size: 13px; }
+    .room-menu-items .close-room { margin-top: 4px; border-top: 1px solid var(--border); border-radius: 0 0 5px 5px; }
 
     .roomname {
       font-weight: 600
@@ -334,7 +361,11 @@
     .editor-wrap {
       display: grid;
       grid-template-columns: 48px minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      height: 100%;
+      min-width: 0;
       min-height: 0;
+      overflow: hidden;
       padding: 13px 0
     }
 
@@ -351,6 +382,8 @@
     .editor {
       width: 100%;
       height: 100%;
+      min-width: 0;
+      min-height: 0;
       resize: none;
       background: transparent;
       color: var(--text);
@@ -379,7 +412,7 @@
       font-size: 11px;
       text-transform: uppercase;
       letter-spacing: .07em;
-      color: var(--muted);
+      color: var(--text);
       margin-bottom: 12px
     }
 
@@ -574,11 +607,19 @@
     .project-title { padding: 8px 10px; font-size: 12px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
     .tree-row { width: 100%; border: 0; border-radius: 0; padding: 4px 8px; display: flex; align-items: center; gap: 6px; background: transparent; text-align: left; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace }
     .tree-row:hover, .tree-row.active { background: var(--raised) }
+    .file-open { flex: 1; min-width: 0; border: 0; background: transparent; padding: 0; display: flex; gap: 6px; align-items: center; text-align: left; font: inherit; }
+    .file-open span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-open:hover:not(:disabled), .file-delete:hover:not(:disabled) { background: transparent; }
+    .file-delete { margin-left: auto; flex-shrink: 0; border: 0; background: transparent; padding: 0 5px; color: var(--muted); font: 16px/20px system-ui; }
+    .file-delete:hover { color: #fff; }
     .tree-icon { color: var(--muted); width: 14px; text-align: center }
     .no-folder { padding: 22px 14px; color: var(--muted); font-size: 12px }
     .no-folder button { width: 100%; margin-top: 12px }
     .editor-panel { --terminal-height: 210px; grid-template-rows: 37px auto minmax(0, 1fr) 5px var(--terminal-height) }
-    .tabs { grid-row: 1 }
+    .editor-panel.no-files { grid-template-rows: 0 auto minmax(0, 1fr) 5px var(--terminal-height); }
+    .editor-tabbar { grid-row: 1; display: flex; min-width: 0; border-bottom: 1px solid var(--border); background: #181818; }
+    .editor-tabbar .tabs { flex: 1; border-bottom: 0; }
+    .editor-tabbar > button { flex-shrink: 0; align-self: center; margin: 0 10px; padding: 4px 10px; font-size: 12px; }
     .lock-banner { grid-row: 2 }
     .editor-stage { grid-row: 3; overflow: hidden }
     .terminal-resizer { grid-row: 4; position: relative; cursor: ns-resize; background: var(--border); touch-action: none }
@@ -590,8 +631,7 @@
     .tab.active { color: var(--text); background: var(--bg); border-top: 1px solid #aaa }
     .tab-name { overflow: hidden; text-overflow: ellipsis }
     .tab-close { color: var(--muted) }
-    .editor-toolbar { position: absolute; right: 12px; top: 8px; z-index: 2; display: flex; gap: 6px }
-    .editor-toolbar button { padding: 8px 12px }
+    .tab-close:hover { color: #fff; }
     .editor-stage { position: relative; min-height: 0 }
     .welcome { height: 100%; display: grid; place-items: center; padding: 30px }
     .welcome-inner { width: min(640px, 100%) }
@@ -689,6 +729,13 @@
   <div class="app">
     <header class="topbar">
       <div class="brand">CodeSync</div>
+      <details id="roomMenu" class="room-menu" hidden>
+        <summary aria-label="Room options"><span class="menu-dot" aria-hidden="true"></span><span class="menu-dot" aria-hidden="true"></span><span class="menu-dot" aria-hidden="true"></span></summary>
+        <div class="room-menu-items">
+          <button id="homeButton" type="button">Back to dashboard</button>
+          <button id="closeRoom" type="button" class="close-room">Close room permanently</button>
+        </div>
+      </details>
     </header>
     <main id="dashboard" class="dashboard">
       <h1>Good to see you.</h1>
@@ -712,11 +759,6 @@
       </section>
     </main>
     <main id="workspace" class="workspace" hidden>
-      <div class="roombar">
-        <div class="roommeta"><button id="homeButton" class="subtle" aria-label="Back to dashboard">←</button></div>
-        <div class="row"><span class="eyebrow">Python</span><button id="closeRoom" class="close-room">Close room permanently</button>
-        </div>
-      </div>
       <div class="workarea">
         <aside id="explorer" class="explorer" aria-label="Project explorer">
           <div class="explorer-head"><strong>Explorer</strong><div class="explorer-actions">
@@ -724,12 +766,13 @@
             <button id="newFolder" class="icon-button" title="New folder" aria-label="New folder">▱</button>
             <button id="uploadFiles" class="icon-button" title="Upload files" aria-label="Upload files">↑</button>
           </div></div>
-          <div id="projectTitle" class="project-title">No folder opened</div>
           <div id="projectTree"></div>
-          <div id="noFolder" class="no-folder">You have not opened a folder.<button id="explorerOpenFolder">Open Folder</button></div>
         </aside>
-        <section class="editor-panel">
-          <div id="editorTabs" class="tabs" aria-label="Open files"></div>
+        <section class="editor-panel no-files">
+          <div class="editor-tabbar" hidden>
+            <div id="editorTabs" class="tabs" aria-label="Open files"></div>
+            <button id="runPython" type="button" disabled>Run Python</button>
+          </div>
           <div id="lockBanner" class="lock-banner" hidden><span id="lockMessage"></span><button id="takeoverLock">Take over</button></div>
           <div class="editor-stage">
             <section id="welcomeView" class="welcome">
@@ -745,13 +788,12 @@
               <div id="gutter" class="gutter">1</div><textarea id="editor" class="editor" aria-label="Code editor"
                 spellcheck="false" autocapitalize="off" autocomplete="off" disabled></textarea>
             </div>
-            <div class="editor-toolbar"><button id="runPython" type="button" disabled>Run Python</button><button id="stopPython" type="button" hidden>Stop</button></div>
           </div>
           <div id="terminalResizer" class="terminal-resizer" role="separator" aria-label="Resize terminal" aria-orientation="horizontal" tabindex="0"></div>
           <section class="terminal" aria-label="Python terminal">
             <div class="terminal-header">
               <span>Terminal · local Python</span>
-              <button id="stopPython" type="button" disabled>Stop</button>
+              <button id="stopPython" type="button" hidden>Stop</button>
             </div>
             <pre id="terminalOutput" class="terminal-output" role="log"
               aria-live="polite">Run Python to see output here.</pre>
@@ -800,7 +842,7 @@
         runtime.setStderr({ batched: text => self.postMessage({ type: 'output', text: text + '\n' }) });
         runtime.setStdin({ error: true });
         self.postMessage({ type: 'status', text: 'Running…' });
-        const result = await runtime.runPythonAsync(data.code, { filename: 'main.py' });
+        const result = await runtime.runPythonAsync(data.code, { filename: data.filename || '<terminal>' });
         if (result !== undefined && result !== null) {
           self.postMessage({ type: 'output', text: String(result) + '\n' });
           if (result.destroy) result.destroy();
@@ -837,7 +879,7 @@
   </dialog>
   <dialog id="closeRoomDialog">
     <form id="closeRoomForm" class="modal"><h2>Close room permanently?</h2><p>This deletes every shared file, lock, revision, and activity event in this room. This cannot be undone.</p>
-      <label for="closeRoomCode">Type the room code to confirm</label><input id="closeRoomCode" autocomplete="off">
+      <label for="closeRoomCode">Type the room code "<strong id="closingRoomCode"></strong>" to confirm</label><input id="closeRoomCode" autocomplete="off">
       <div class="modal-actions"><button type="button" id="cancelCloseRoom" class="subtle">Cancel</button><button type="submit" id="confirmCloseRoom" class="danger" disabled>Delete room</button></div>
     </form>
   </dialog>
@@ -849,19 +891,25 @@
     const editor = $('#editor');
     const roomDialog = $('#roomDialog');
     const entryDialog = $('#entryDialog');
-    const memberId = Date.now().toString(36) + Math.random().toString(36).slice(2);
+    let memberId = sessionStorage.getItem('codesync-member-id');
+    if (!memberId) {
+      memberId = Date.now().toString(36) + Math.random().toString(36).slice(2);
+      sessionStorage.setItem('codesync-member-id', memberId);
+    }
     const recentKey = 'codesync-recent-workspace';
     const openTabs = new Map();
     let session = null;
     let roomMode = 'create';
     let entryKind = 'file';
     let activePath = null;
+    let selectedFolder = null;
     let project = { entries: [] };
     let activityBefore = null;
     const saveTimers = new Map();
     let toastTimer;
     let pythonWorker;
     let pythonRunning = false;
+    let pythonLoadTimer;
     let activeMembers = [];
     let conflictPath = null;
     let activityLoading = false;
@@ -920,19 +968,51 @@
 
     function renderTree() {
       const entries = project.entries || [];
-      $('#projectTitle').textContent = entries.length ? (session.roomName || project.name || session.room) : 'No folder opened';
-      $('#noFolder').hidden = entries.length > 0;
+      if (!entries.some(entry => entry.kind === "folder" && entry.path === selectedFolder)) selectedFolder = null;
       $('#projectTree').replaceChildren(...entries.map(entry => {
-        const row = document.createElement(entry.kind === 'file' ? 'button' : 'div');
-        row.className = 'tree-row' + (entry.path === activePath ? ' active' : '');
+        const row = document.createElement('div');
+        row.className = 'tree-row' + (entry.path === activePath || entry.path === selectedFolder ? ' active' : '');
         row.style.paddingLeft = `${8 + (entry.path.split('/').length - 1) * 14}px`;
         const icon = document.createElement('span');
         icon.className = 'tree-icon';
         icon.textContent = entry.kind === 'folder' ? '▾' : entry.path.endsWith('.py') ? '◇' : '≡';
         const name = document.createElement('span');
         name.textContent = entry.path.split('/').pop();
-        row.append(icon, name);
-        if (entry.kind === 'file') row.onclick = () => openFile(entry.path);
+        if (entry.kind === 'file') {
+          const open = document.createElement('button');
+          open.type = 'button';
+          open.className = 'file-open';
+          open.append(icon, name);
+          open.onclick = () => openFile(entry.path);
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.className = 'file-delete';
+          remove.textContent = '×';
+          remove.title = 'Delete ' + entry.path;
+          remove.setAttribute('aria-label', 'Delete ' + entry.path);
+          remove.onclick = () => deleteFile(entry.path);
+          row.append(open, remove);
+        } else if (!entry.path.includes('/')) {
+          const select = document.createElement('button');
+          select.type = 'button';
+          select.className = 'file-open';
+          select.append(icon, name);
+          select.onclick = () => {
+            selectedFolder = entry.path;
+            renderTree();
+          };
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.className = 'file-delete';
+          remove.textContent = '×';
+          remove.title = 'Delete folder ' + entry.path;
+          remove.setAttribute('aria-label', 'Delete folder ' + entry.path);
+          remove.hidden = selectedFolder !== entry.path;
+          remove.onclick = () => deleteFolder(entry.path);
+          row.append(select, remove);
+        } else {
+          row.append(icon, name);
+        }
         return row;
       }));
       const empty = !entries.some(entry => entry.kind === 'file');
@@ -940,6 +1020,9 @@
     }
 
     function renderTabs() {
+      const noOpenFiles = openTabs.size === 0;
+      $('.editor-tabbar').hidden = noOpenFiles;
+      $('.editor-panel').classList.toggle('no-files', noOpenFiles);
       $('#editorTabs').replaceChildren(...[...openTabs.values()].map(tab => {
         const button = document.createElement('button');
         button.className = 'tab' + (tab.path === activePath ? ' active' : '');
@@ -964,13 +1047,11 @@
         editor.value = '';
         editor.disabled = true;
         $('#runPython').disabled = true;
-        $('#revision').textContent = '—';
         return;
       }
       editor.value = tab.content;
       editor.disabled = tab.readOnly;
-      $('#revision').textContent = tab.revision;
-      $('#runPython').disabled = tab.readOnly || !tab.path.endsWith('.py');
+      $('#runPython').disabled = pythonRunning || tab.readOnly || !tab.path.endsWith('.py');
       $('#lockBanner').hidden = !tab.readOnly;
       $('#lockMessage').textContent = tab.lock ? `${tab.lock.member_name} is editing this file.` : '';
       setLines();
@@ -1021,12 +1102,63 @@
       displayActiveTab();
     }
 
+    function discardDeletedTab(path) {
+      clearTimeout(saveTimers.get(path));
+      saveTimers.delete(path);
+      openTabs.delete(path);
+      if (activePath === path) activePath = [...openTabs.keys()].at(-1) || null;
+    }
+
+    async function deleteFile(path) {
+      if (!confirm('Delete "' + path + '" for everyone in this room?')) return;
+      try {
+        const options = jsonOptions({ member_name: session.name });
+        options.method = 'DELETE';
+        await api('/file', options, { path });
+        discardDeletedTab(path);
+        renderTabs();
+        displayActiveTab();
+        await loadProject();
+        await loadActivity(true);
+        showToast('File deleted');
+      } catch (error) {
+        showToast(error.message);
+      }
+    }
+
+    async function deleteFolder(path) {
+      if (!confirm('Remove folder "' + path + '" and all its files from this room for everyone?')) return;
+      try {
+        const options = jsonOptions({ member_name: session.name });
+        options.method = 'DELETE';
+        await api('/folder', options, { path });
+        selectedFolder = null;
+        await loadProject();
+        await loadActivity(true);
+        showToast('Folder removed');
+      } catch (error) {
+        showToast(error.message);
+      }
+    }
+
     function jsonOptions(value) {
       return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) };
     }
 
     async function loadProject() {
       project = await api('/project', { cache: 'no-store' });
+      const existingFiles = new Set(project.entries.filter(entry => entry.kind === 'file').map(entry => entry.path));
+      let removed = false;
+      for (const path of openTabs.keys()) {
+        if (!existingFiles.has(path)) {
+          discardDeletedTab(path);
+          removed = true;
+        }
+      }
+      if (removed || !activePath) {
+        renderTabs();
+        displayActiveTab();
+      }
       renderTree();
       renderMembers();
     }
@@ -1102,7 +1234,6 @@
         const saved = await api('/file', jsonOptions({ content, revision, member_id: memberId, member_name: session.name, force }), { path });
         tab.revision = saved.revision;
         tab.dirty = tab.content !== content;
-        if (activePath === path) $('#revision').textContent = saved.revision;
         renderTabs();
         if (tab.dirty) scheduleSave(path); else setStatus('good', 'Synchronized');
       } catch (error) {
@@ -1179,6 +1310,8 @@
     }
 
     async function showEditor(name, room, roomName, create = false) {
+      selectedFolder = null;
+      stopPython(false);
       session = { name, room, roomName: roomName || room };
       openTabs.clear(); activePath = null; project = { entries: [] };
       activeMembers = []; renderMembers();
@@ -1189,6 +1322,7 @@
       $('#roomCode').textContent = room;
       $('.roomname').textContent = session.roomName;
       $('#dashboard').hidden = true; $('#workspace').hidden = false;
+      $('#roomMenu').hidden = false;
       history.replaceState(null, '', '/platform?' + new URLSearchParams(session));
       setStatus('', 'Connecting');
       try {
@@ -1203,45 +1337,86 @@
 
     function appendTerminal(text) { const output = $('#terminalOutput'); output.textContent += text; output.scrollTop = output.scrollHeight; }
 
-    function stopPython() {
-      if (!pythonRunning || !pythonWorker) return;
-      pythonWorker.terminate();
-      pythonWorker = null;
+    function updatePythonControls() {
+      const tab = openTabs.get(activePath);
+      $('#runPython').disabled = pythonRunning || !session || !tab || tab.readOnly || !tab.path.endsWith('.py');
+      $('#stopPython').hidden = !pythonRunning;
+    }
+
+    function stopPython(report = true) {
+      clearTimeout(pythonLoadTimer);
+      if (pythonWorker) {
+        pythonWorker.onmessage = null;
+        pythonWorker.onerror = null;
+        pythonWorker.terminate();
+        pythonWorker = null;
+      }
+      if (report && pythonRunning) appendTerminal('^C\nProcess interrupted.\n');
       pythonRunning = false;
-      $('#stopPython').hidden = true;
-      appendTerminal('^C\nProcess interrupted.\n');
-      displayActiveTab();
+      updatePythonControls();
     }
 
     function handlePythonInterrupt(event) {
-      if (!pythonRunning || !(event.ctrlKey || event.metaKey) || (event.code !== 'KeyC' && event.key.toLowerCase() !== 'c')) return false;
+      if (!pythonRunning || !event.ctrlKey || event.key.toLowerCase() !== 'c') return false;
+      const target = event.target;
+      const selected = target === editor || target === $('#terminalInput')
+        ? target.selectionStart !== target.selectionEnd
+        : Boolean(window.getSelection()?.toString());
+      if (selected) return false;
       event.preventDefault();
       event.stopPropagation();
       stopPython();
       return true;
     }
 
-    $('#runPython').onclick = () => {
-      const tab = openTabs.get(activePath); if (!tab || !tab.path.endsWith('.py')) return;
-      $('#terminalOutput').textContent = ''; $('#runPython').disabled = true;
-      pythonRunning = true; $('#stopPython').hidden = false;
-      if (!pythonWorker) {
-        const url = URL.createObjectURL(new Blob([$('#pythonWorker').textContent], { type: 'text/javascript' }));
-        pythonWorker = new Worker(url, { type: 'module' }); URL.revokeObjectURL(url);
-        pythonWorker.onmessage = ({ data }) => {
-          if (data.type === 'status' || data.type === 'output') appendTerminal(data.text + (data.type === 'status' ? '\n' : ''));
-          if (data.type === 'error' || data.type === 'load-error') appendTerminal(data.text + '\n');
-          if (['done', 'error', 'load-error'].includes(data.type)) {
-            pythonRunning = false; $('#stopPython').hidden = true;
-            const current = openTabs.get(activePath);
-            $('#runPython').disabled = !current || current.readOnly || !current.path.endsWith('.py');
-          }
-          if (data.type === 'load-error') { pythonWorker.terminate(); pythonWorker = null; }
-        };
-        pythonWorker.onerror = () => { appendTerminal('Python runtime could not start.\n'); pythonWorker = null; pythonRunning = false; $('#stopPython').hidden = true; displayActiveTab(); };
+    function runPython(code, filename = '<terminal>', clearOutput = false) {
+      if (!session || pythonRunning) return;
+      if (clearOutput) $('#terminalOutput').textContent = '';
+      pythonRunning = true;
+      updatePythonControls();
+      try {
+        if (!pythonWorker) {
+          const url = URL.createObjectURL(new Blob([$('#pythonWorker').textContent], { type: 'text/javascript' }));
+          try { pythonWorker = new Worker(url, { type: 'module' }); }
+          finally { URL.revokeObjectURL(url); }
+          const worker = pythonWorker;
+          pythonLoadTimer = setTimeout(() => {
+            if (pythonWorker !== worker) return;
+            appendTerminal('Python loading timed out. Try again.\n');
+            stopPython(false);
+          }, 30000);
+          worker.onmessage = ({ data }) => {
+            if (pythonWorker !== worker) return;
+            if (data.type === 'status') appendTerminal(data.text + '\n');
+            if (data.type === 'output') appendTerminal(data.text);
+            if (data.type === 'error' || data.type === 'load-error') appendTerminal(data.text + '\n');
+            if (data.type === 'status' && data.text === 'Running…') clearTimeout(pythonLoadTimer);
+            if (data.type === 'done' || data.type === 'error') {
+              clearTimeout(pythonLoadTimer);
+              pythonRunning = false;
+              updatePythonControls();
+            }
+            if (data.type === 'load-error') stopPython(false);
+          };
+          worker.onerror = event => {
+            if (pythonWorker !== worker) return;
+            appendTerminal('Python worker failed: ' + (event.message || 'Unknown error') + '\n');
+            stopPython(false);
+          };
+        }
+        pythonWorker.postMessage({ code, filename, baseURL: location.origin + '/pyodide/' });
+      } catch (error) {
+        appendTerminal(String(error) + '\n');
+        stopPython(false);
       }
+    }
+
+    $('#runPython').onclick = () => {
+      const tab = openTabs.get(activePath);
+      if (!tab || tab.readOnly || !tab.path.endsWith('.py')) return;
+      runPython(editor.value, tab.path, true);
     };
-    $('#stopPython').onclick = stopPython;
+    $('#stopPython').onclick = () => stopPython();
 
     editor.oninput = () => {
       const tab = openTabs.get(activePath); if (!tab) return;
@@ -1281,8 +1456,26 @@
       setTerminalHeight(current + (event.key === 'ArrowUp' ? 20 : -20));
     };
     terminalResizer.ondblclick = () => setTerminalHeight(210);
-    $('#clearTerminal').onclick = () => { $('#terminalOutput').textContent = ''; };
-    $('#openFolder').onclick = $('#explorerOpenFolder').onclick = () => $('#folderInput').click();
+    $('#terminalForm').onsubmit = event => {
+      event.preventDefault();
+      const input = $('#terminalInput');
+      const command = input.value.trim();
+      if (!command) return;
+      input.value = '';
+      if (command === 'clear') {
+        $('#terminalOutput').textContent = '';
+        return;
+      }
+      appendTerminal('> ' + command + '\n');
+      if (pythonRunning) {
+        appendTerminal('Python is running. Use Stop or Ctrl+C before another command.\n');
+      } else if (!session) {
+        appendTerminal('Join a room before running Python.\n');
+      } else {
+        runPython(command);
+      }
+    };
+    $('#openFolder').onclick = () => $('#folderInput').click();
     $('#uploadFiles').onclick = $('#welcomeUploadFiles').onclick = () => $('#filesInput').click();
     $('#folderInput').onchange = event => { importFolder(event.target.files); event.target.value = ''; };
     $('#filesInput').onchange = event => { addFiles(event.target.files); event.target.value = ''; };
@@ -1306,6 +1499,8 @@
     $('#overwriteFile').onclick = async () => { const path = conflictPath; $('#conflictDialog').close(); conflictPath = null; if (path) await saveTab(path, true); };
     $('#loadOlderActivity').onclick = () => { activityExpanded = true; loadActivity(false); };
     $('#closeRoom').onclick = () => {
+      $('#roomMenu').open = false;
+      $('#closingRoomCode').textContent = session.room;
       $('#closeRoomCode').value = '';
       $('#confirmCloseRoom').disabled = true;
       $('#closeRoomDialog').showModal();
@@ -1326,8 +1521,10 @@
           const recent = JSON.parse(localStorage.getItem(recentKey));
           if (recent?.room === closing.room) localStorage.removeItem(recentKey);
         } catch {}
+        stopPython(false);
         session = null; openTabs.clear(); activePath = null; project = { entries: [] };
-        $('#workspace').hidden = true; $('#dashboard').hidden = false; $('#recentWorkspace').hidden = true;
+        $('#workspace').hidden = true; $('#dashboard').hidden = false;
+      $('#roomMenu').hidden = true; $('#roomMenu').open = false; $('#recentWorkspace').hidden = true;
         history.replaceState(null, '', '/'); showToast('Room permanently closed');
       } catch (error) { showToast(error.message); }
     };
@@ -1353,14 +1550,17 @@
     };
     $('#reopenRoom').onclick = () => { try { const recent = JSON.parse(localStorage.getItem(recentKey)); if (recent?.room) showEditor(recent.name, recent.room, recent.roomName); } catch {} };
     $('#homeButton').onclick = async () => {
+      $('#roomMenu').open = false;
       for (const tab of openTabs.values()) if (tab.dirty) await saveTab(tab.path);
       if ([...openTabs.values()].some(tab => tab.dirty)) return;
       const current = session;
       await Promise.all([...openTabs.values()].filter(tab => !tab.readOnly).map(tab =>
         api('/lock', jsonOptions({ action: 'release', member_id: memberId, member_name: current.name }), { path: tab.path }).catch(() => {})
       ));
+      stopPython(false);
       session = null; openTabs.clear(); activePath = null;
-      $('#workspace').hidden = true; $('#dashboard').hidden = false; history.replaceState(null, '', '/');
+      $('#workspace').hidden = true; $('#dashboard').hidden = false;
+      $('#roomMenu').hidden = true; $('#roomMenu').open = false; history.replaceState(null, '', '/');
     };
     setInterval(() => {
       const tab = openTabs.get(activePath);
@@ -1391,6 +1591,15 @@
       } catch { /* The status/heartbeat path reports connection failures. */ }
     }, 2500);
 
+    document.addEventListener('click', event => {
+      if (!$('#roomMenu').contains(event.target)) $('#roomMenu').open = false;
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && $('#roomMenu').open) {
+        $('#roomMenu').open = false;
+        $('#roomMenu summary').focus();
+      }
+    });
     const params = new URLSearchParams(location.search);
     try { setTerminalHeight(Number(localStorage.getItem('codesync-terminal-height')) || 210); } catch { setTerminalHeight(210); }
     if (params.get('name')?.trim() && params.get('room')?.trim()) showEditor(params.get('name').trim(), params.get('room').trim().toUpperCase(), params.get('roomName'));
